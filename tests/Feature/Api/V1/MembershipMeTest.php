@@ -118,6 +118,33 @@ it('reports "member" for a category with the current year paid', function () {
         ->assertJsonPath('data.current_year.paid', true);
 });
 
+it('applies the one-off renewal grace period to membership without reporting a payment', function (string $at, int $paidYear, string $status) {
+    $this->travelTo(Carbon::parse($at, 'Europe/Berlin'));
+    $privkey = testPrivateKey();
+    EinundzwanzigPleb::factory()->active()->withPaidYear($paidYear)->create([
+        'pubkey' => (new Key)->getPublicKey($privkey),
+    ]);
+
+    apiV1SignedGet('/api/v1/membership/me', ME_CLIENT_KEY, $privkey)['response']
+        ->assertOk()
+        ->assertJsonPath('data.membership_status', $status)
+        ->assertJsonPath('data.current_year.year', (int) substr($at, 0, 4))
+        ->assertJsonPath('data.current_year.paid', false)
+        ->assertJsonPath('data.current_year.receipt_url', null);
+
+    apiV1SignedGet('/api/v1/membership/export', ME_CLIENT_KEY, $privkey)['response']
+        ->assertOk()
+        ->assertJsonPath('data.membership_status', $status)
+        ->assertJsonCount(1, 'data.payments')
+        ->assertJsonPath('data.payments.0.year', $paidYear);
+})->with([
+    'Berlin midnight' => ['2027-01-01 00:00:00', 2026, 'member'],
+    'last second of March' => ['2027-03-31 23:59:59', 2026, 'member'],
+    'first second of April' => ['2027-04-01 00:00:00', 2026, 'lapsed'],
+    'older payment' => ['2027-02-01 12:00:00', 2025, 'lapsed'],
+    'no automatic extension next year' => ['2028-02-01 12:00:00', 2027, 'lapsed'],
+]);
+
 /*
  * THE CORE CASE OF THIS PHASE.
  *
@@ -147,7 +174,7 @@ it('reports "lapsed" while association_status still reads ACTIVE', function () {
     ]);
 
     // Into the following year: last year is settled, this year is not.
-    $this->travelTo(Carbon::create($paidYear + 1, 3, 14, 12, 0, 0));
+    $this->travelTo(Carbon::create($paidYear + 1, 4, 14, 12, 0, 0));
 
     $response = apiV1SignedGet('/api/v1/membership/me', ME_CLIENT_KEY, $privkey)['response'];
 

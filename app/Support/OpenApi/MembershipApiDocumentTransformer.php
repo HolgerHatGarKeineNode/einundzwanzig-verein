@@ -116,7 +116,7 @@ class MembershipApiDocumentTransformer implements DocumentTransformer
     private const STATUS_WARNING = 'DO NOT EVALUATE `association_status` ON ITS OWN. It is the category the '
         .'board assigned and it does not lapse: under Art. 4.1 of the statutes a membership ends after a year '
         .'without payment, but the association deliberately applies no hard cut, so a record can read `ACTIVE` '
-        .'while the current fee year is unpaid. Such a person is not a member. `membership_status` is derived '
+        .'while the current fee year is unpaid. During January through March 2027 (Europe/Berlin), a paid 2026 fee preserves benefits. `membership_status` is derived '
         .'from both the category and the payment and is the only correct answer to "is this person a member '
         .'right now".';
 
@@ -300,7 +300,7 @@ class MembershipApiDocumentTransformer implements DocumentTransformer
         DO NOT EVALUATE `association_status` ON ITS OWN. It is the category the board assigned and it does
         not lapse: under Art. 4.1 of the statutes a membership ends after a year without payment, but the
         association deliberately applies no hard cut, so a record can read `ACTIVE` while the current fee
-        year is unpaid. Such a person is not a member.
+        year is unpaid. During January through March 2027 (Europe/Berlin), a paid 2026 fee preserves benefits.
 
         `membership_status` is derived from the category **and** the payment and is the only correct answer
         to "is this person a member right now":
@@ -309,8 +309,8 @@ class MembershipApiDocumentTransformer implements DocumentTransformer
         | --- | --- |
         | `none` | No application on record and no membership category. |
         | `awaiting_payment` | Applied for, current fee year unpaid, not a member yet. |
-        | `member` | A membership category and the current fee year paid. |
-        | `lapsed` | A membership category, but the current fee year is unpaid. |
+        | `member` | A membership category and either the current fee paid or the 2027 renewal extension. |
+        | `lapsed` | A membership category, current fee unpaid and no extension. |
 
         A client that renders `association_status` alone will call a lapsed member active, and two clients
         doing it differently will publish two contradicting answers about the same person.
@@ -1089,7 +1089,7 @@ class MembershipApiDocumentTransformer implements DocumentTransformer
                     'examples' => [2],
                 ],
                 'membership_status' => [
-                    'description' => 'Whether this person is a member RIGHT NOW, derived from the category and the current fee year together. This is the field to render. `none` — no application and no category. `awaiting_payment` — applied for, current fee year unpaid. `member` — a category and the current fee year paid. `lapsed` — a category, but the current fee year unpaid.',
+                    'description' => 'Whether this person is a member RIGHT NOW, derived from the category and the current fee year together. This is the field to render. `none` — no application and no category. `awaiting_payment` — applied for, current fee year unpaid. `member` — a category and the current fee paid or the 2026 fee paid during January through March 2027 (Europe/Berlin). `lapsed` — a category, current fee unpaid and no extension.',
                     'enum' => ['none', 'awaiting_payment', 'member', 'lapsed'],
                     'examples' => ['member'],
                 ],
@@ -1120,7 +1120,7 @@ class MembershipApiDocumentTransformer implements DocumentTransformer
                 ],
                 'current_year.paid' => [
                     'type' => 'boolean',
-                    'description' => 'Whether the current fee year has been settled. This is the payment half of `membership_status`.',
+                    'description' => 'Whether the current fee year has been settled. Remains false during the 2027 renewal extension until the 2027 payment settles.',
                 ],
                 'current_year.receipt_url' => [
                     'type' => 'string',

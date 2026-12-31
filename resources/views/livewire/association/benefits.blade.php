@@ -46,8 +46,7 @@ new class extends Component
                     $this->nip05 = $nip05Directory->statusFor($this->currentPubkey, $this->nip05Handle);
                 }
 
-                // Every paying member: Passiv, Aktiv or Ehrenmitglied with this year's fee paid.
-                $this->currentYearIsPaid = $this->currentPleb->hasPaidMembership();
+                $this->currentYearIsPaid = $this->currentPleb->hasMembershipBenefits();
             }
         }
     }

@@ -26,7 +26,7 @@ class ProjectProposalPolicy
 
     /**
      * Determine whether the user can create project proposals.
-     * Allowed for: board members (always) OR active members with paid membership for the current year.
+     * Allowed for: board members (always) OR members entitled to benefits.
      */
     public function create(NostrUser $user): bool
     {
@@ -36,7 +36,7 @@ class ProjectProposalPolicy
             return false;
         }
 
-        return $pleb->isBoardMember() || $pleb->hasPaidMembership();
+        return $pleb->isBoardMember() || $pleb->hasMembershipBenefits();
     }
 
     /**

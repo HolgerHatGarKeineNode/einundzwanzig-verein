@@ -104,7 +104,7 @@ new class extends Component
         $this->currentPubkey = NostrAuth::pubkey();
         $this->currentPleb = EinundzwanzigPleb::query()
             ->with([
-                'paymentEvents' => fn ($query) => $query->where('year', now()->year),
+                'paymentEvents' => fn ($query) => $query->where('year', $this->membership()->currentYear()),
                 'profile',
             ])
             ->where('pubkey', $this->currentPubkey)->first();
@@ -219,7 +219,7 @@ new class extends Component
         try {
             $result = $this->membership()->createInvoice(
                 $member,
-                now()->year,
+                $this->membership()->currentYear(),
                 (string) $comment,
                 // Back here after the checkout, still with the way to the election.
                 $this->from === 'election' ? route('association.profile', ['from' => 'election']) : null,
@@ -262,6 +262,8 @@ new class extends Component
 
         if ($paymentEvent->paid) {
             if (! $this->currentYearIsPaid) {
+                $this->dispatch('membership-paid');
+
                 // The webhook may just have made this person a member.
                 $this->currentPleb->refresh();
             }
@@ -324,13 +326,13 @@ new class extends Component
 
     protected function resolveCurrentPaymentEvent(): PaymentEvent
     {
-        $paymentEvent = $this->membership()->resolvePaymentEvent($this->currentPleb, now()->year);
+        $paymentEvent = $this->membership()->resolvePaymentEvent($this->currentPleb, $this->membership()->currentYear());
 
         $this->currentPleb->setRelation(
             'paymentEvents',
             $this->currentPleb
                 ->paymentEvents()
-                ->where('year', now()->year)
+                ->where('year', $this->membership()->currentYear())
                 ->orderBy('id')
                 ->get(),
         );
@@ -425,7 +427,7 @@ new class extends Component
         }
 
         $this->currentPleb->load([
-            'paymentEvents' => fn ($query) => $query->where('year', now()->year),
+            'paymentEvents' => fn ($query) => $query->where('year', $this->membership()->currentYear()),
         ]);
 
         return $paymentEvent->refresh();
@@ -527,7 +529,7 @@ new class extends Component
      */
     public function createPaymentEvent(): PaymentEvent
     {
-        return $this->membership()->resolvePaymentEvent($this->actingPleb(), now()->year);
+        return $this->membership()->resolvePaymentEvent($this->actingPleb(), $this->membership()->currentYear());
     }
 
     /**
@@ -839,7 +841,7 @@ new class extends Component
                 <flux:callout variant="success" icon="check-circle">
                     <flux:callout.text>Du bist derzeit ein Mitglied des Vereins. Das aktuelle Jahr ist bezahlt.</flux:callout.text>
                 </flux:callout>
-            @else
+            @elseif(!$currentPleb->needsRenewalReminder())
                 <flux:callout variant="warning" icon="clock">
                     <flux:callout.text>Du wirst nach Zahlung des Vereinsbeitrages zum Mitglied. Das aktuelle Jahr ist noch nicht bezahlt.</flux:callout.text>
                 </flux:callout>
@@ -899,7 +901,7 @@ new class extends Component
                     <div>
                         @if(!$currentYearIsPaid)
                             <flux:button
-                                wire:click="pay('{{ now()->year }}:{{ $currentPubkey }}')"
+                                wire:click="pay('{{ $this->membership()->currentYear() }}:{{ $currentPubkey }}')"
                                 variant="primary"
                                 icon="bolt"
                                 class="min-h-12 w-full px-8 text-lg sm:w-auto">

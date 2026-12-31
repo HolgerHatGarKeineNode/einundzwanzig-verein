@@ -151,3 +151,25 @@ it('takes the displayed fee from the config, not from the environment name', fun
 
     expect((int) $pleb->paymentEvents()->where('year', date('Y'))->first()->amount)->toBe(4242);
 });
+
+it('links the renewal reminder to the open 2027 fee until it is paid', function () {
+    $this->travelTo('2027-01-01 00:00:00 Europe/Berlin');
+    $pleb = EinundzwanzigPleb::factory()->active()->withPaidYear(2026)->create();
+    NostrAuth::login($pleb->pubkey);
+
+    $this->get(route('association.profile'))
+        ->assertOk()
+        ->assertSee('31. März 2027')
+        ->assertSee(route('association.profile').'#membership-fee')
+        ->assertDontSee('Du wirst nach Zahlung des Vereinsbeitrages zum Mitglied');
+
+    $fee = $pleb->paymentEvents()->where('year', 2027)->sole();
+    expect($fee->paid)->toBeFalsy();
+
+    $fee->update(['paid' => true]);
+
+    $this->get(route('association.profile'))
+        ->assertOk()
+        ->assertDontSee('Beitrag jetzt bezahlen')
+        ->assertSee('Aktuelles Jahr bezahlt');
+});

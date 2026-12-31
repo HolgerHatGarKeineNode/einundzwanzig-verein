@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AssociationStatus;
+use App\Services\MembershipService;
 use App\Support\Board;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -243,19 +244,27 @@ class EinundzwanzigPleb extends Authenticatable implements CipherSweetEncrypted,
         return Board::containsNpub($this->npub) || Board::containsPubkey($this->pubkey);
     }
 
-    /**
-     * A membership category AND the fee for the year actually settled.
-     *
-     * The default year comes from Carbon rather than date() so it follows a
-     * travelled test clock — the same reason as in
-     * `MembershipService::currentYear()`, and the two have to agree about which
-     * year "current" means. Identical value in production.
-     */
+    public function hasMembershipBenefits(?int $year = null): bool
+    {
+        $year ??= app(MembershipService::class)->currentYear();
+
+        return $this->hasPaidMembership($year)
+            || ($year === 2027 && MembershipService::inRenewalGracePeriod() && $this->hasPaidMembership(2026));
+    }
+
+    public function needsRenewalReminder(): bool
+    {
+        return MembershipService::inRenewalGracePeriod()
+            && $this->hasPaidMembership(2026)
+            && ! $this->hasPaidMembership(2027);
+    }
+
+    /** Actual settlement only, including during the renewal period. */
     public function hasPaidMembership(?int $year = null): bool
     {
         return $this->association_status->isMembership()
             && $this->paymentEvents()
-                ->where('year', $year ?? (int) now()->year)
+                ->where('year', $year ?? app(MembershipService::class)->currentYear())
                 ->where('paid', true)
                 ->exists();
     }

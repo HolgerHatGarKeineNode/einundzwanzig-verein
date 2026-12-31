@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AssociationStatus;
 use App\Http\Controllers\Controller;
 use App\Models\EinundzwanzigPleb;
-use Illuminate\Http\Request;
+use App\Services\MembershipService;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 
 /**
- * GET /api/members/{year} — Liste aller Mitglieder mit bezahltem Beitrag fuer ein Jahr.
+ * GET /api/members/{year} — Mitgliederliste fuer externe Dienste wie NIP-05.
+ * Im ersten Quartal 2027 zaehlt fuer 2027 auch der bezahlte Beitrag von 2026.
  *
  * BEWUSST UNAUTHENTIFIZIERT (entschieden 2026-08-06). Das ist kein Versehen und kein
  * offener Befund: Der Endpunkt hat externe Konsumenten, jede Aenderung an Zugang,
@@ -16,7 +20,7 @@ use Illuminate\Http\Request;
  *
  * Offengelegt wird damit nicht der npub — der ist auf Nostr ohnehin oeffentlich —,
  * sondern die VERKNUEPFUNG "dieser Pubkey ist Mitglied bei EINUNDZWANZIG und hat
- * fuer Jahr X bezahlt". Wer den Endpunkt aufruft, kann fuer jeden beliebigen Pubkey
+ * fuer Jahr X oder innerhalb der Nachfrist fuer das Vorjahr bezahlt". Wer den Endpunkt aufruft, kann fuer jeden beliebigen Pubkey
  * genau das nachschlagen. Die Frage nach Rechtsgrundlage bzw. Opt-in pro Mitglied ist
  * ausdruecklich noch offen (Plan `docs/plans/2026-08-06T1114-mitgliedschafts-api.md`,
  * Offene Frage 1) — die Entscheidung, den Endpunkt offen zu lassen, ist davon unberuehrt.
@@ -40,12 +44,19 @@ use Illuminate\Http\Request;
  */
 class GetPaidMembers extends Controller
 {
-    public function __invoke($year, Request $request)
+    public function __invoke(string $year): JsonResponse
     {
         $paidMembers = EinundzwanzigPleb::query()
-            ->whereHas('paymentEvents', function ($query) use ($year) {
-                $query->where('year', $year)
-                    ->where('paid', true);
+            ->where(function (Builder $members) use ($year): void {
+                $members->whereHas('paymentEvents', fn (Builder $payments) => $payments
+                    ->where('year', $year)->where('paid', true));
+
+                if ($year === '2027' && MembershipService::inRenewalGracePeriod()) {
+                    $members->orWhere(fn (Builder $renewals) => $renewals
+                        ->where('association_status', '!=', AssociationStatus::DEFAULT)
+                        ->whereHas('paymentEvents', fn (Builder $payments) => $payments
+                            ->where('year', 2026)->where('paid', true)));
+                }
             })
             /*
              * GELOESCHTE MITGLIEDER FALLEN HIER HERAUS (2026-08-07).

@@ -124,6 +124,30 @@ it('refuses a first application without accepted statutes', function () {
     expect(EinundzwanzigPleb::query()->count())->toBe(0);
 });
 
+it('keeps app membership benefits during renewal while allowing a new invoice', function () {
+    $this->travelTo('2027-02-01 12:00:00');
+    $pubkey = (new Key)->getPublicKey(testPrivateKey());
+    EinundzwanzigPleb::factory()->active()->withPaidYear(2026)->create([
+        'pubkey' => $pubkey,
+        'npub' => (new Key)->convertPublicKeyToBech32($pubkey),
+        'statutes_accepted_at' => now()->subYear(),
+    ]);
+
+    appCall('/api/v1/app/membership/applications', [
+        'pubkey' => $pubkey,
+        'statutes_accepted' => true,
+    ])->assertOk()
+        ->assertJsonPath('data.membership_status', 'member')
+        ->assertJsonPath('data.current_year.year', 2027)
+        ->assertJsonPath('data.current_year.paid', false);
+
+    appCall('/api/v1/app/membership/payments/2027/invoice', ['pubkey' => $pubkey])
+        ->assertOk()
+        ->assertJsonPath('data.created', true)
+        ->assertJsonPath('data.payment.year', 2027)
+        ->assertJsonPath('data.payment.paid', false);
+});
+
 it('hands out an invoice for a body pubkey without any signature', function () {
     $privkey = testPrivateKey();
     $pubkey = (new Key)->getPublicKey($privkey);

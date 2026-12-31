@@ -133,18 +133,17 @@ class MembershipService
         return $fee;
     }
 
-    /**
-     * The fee year in progress.
-     *
-     * Read from Carbon and not from date(): date() ignores a frozen or
-     * travelled test clock, so a year-boundary test would silently keep
-     * answering with the real year and pass while proving nothing. The value is
-     * identical in production — Carbon::now() is the system clock there — so
-     * this only makes the boundary observable, it does not move it.
-     */
     public function currentYear(): int
     {
-        return (int) now()->year;
+        return self::inRenewalGracePeriod() ? 2027 : (int) now()->year;
+    }
+
+    /** The one-off extension starts at German midnight, even on UTC servers. */
+    public static function inRenewalGracePeriod(): bool
+    {
+        $today = now('Europe/Berlin')->toDateString();
+
+        return $today >= '2027-01-01' && $today < '2027-04-01';
     }
 
     /**
@@ -482,6 +481,7 @@ class MembershipService
     {
         $year ??= $this->currentYear();
 
+        $membershipStatus = $this->membershipStatus($pleb, $year);
         $paymentEvent = $pleb?->paymentEvents()->where('year', $year)->orderByDesc('id')->first();
 
         return [
@@ -491,10 +491,10 @@ class MembershipService
             'paid' => (bool) $paymentEvent?->paid,
             'invoice_id' => $paymentEvent?->btc_pay_invoice,
             'association_status' => $pleb?->association_status ?? AssociationStatus::DEFAULT,
-            'membership_status' => $this->membershipStatus($pleb, $year),
+            'membership_status' => $membershipStatus,
             'applied_at' => $pleb?->applied_at,
             'statutes_accepted_at' => $pleb?->statutes_accepted_at,
-            'is_member' => (bool) $pleb?->hasPaidMembership($year),
+            'is_member' => $membershipStatus === MembershipStatus::Member,
         ];
     }
 
@@ -514,7 +514,7 @@ class MembershipService
      *
      * Precedence, and why: the membership CATEGORY is asked first. Anyone who
      * ever paid carries a category, and for them the only open question is
-     * whether the current year is settled — `member` if it is, `lapsed` if it
+     * whether benefits still apply — `member` if so, `lapsed` if that
      * is not. `lapsed` is the case that makes this method necessary at all:
      * the enum still says ACTIVE while the statutes no longer do.
      *
@@ -535,7 +535,7 @@ class MembershipService
         $year ??= $this->currentYear();
 
         if ($pleb->association_status->isMembership()) {
-            return $pleb->paymentEvents()->where('year', $year)->where('paid', true)->exists()
+            return $pleb->hasMembershipBenefits($year)
                 ? MembershipStatus::Member
                 : MembershipStatus::Lapsed;
         }

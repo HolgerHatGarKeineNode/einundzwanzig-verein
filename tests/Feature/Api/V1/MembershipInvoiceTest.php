@@ -346,9 +346,13 @@ it('refuses a pubkey without a member record and spends nothing at BTCPay', func
 
 it('follows a travelled clock into the next fee year', function () {
     $privkey = testPrivateKey();
-    invMemberFor($privkey);
+    $pubkey = (new Key)->getPublicKey($privkey);
+    EinundzwanzigPleb::factory()->active()->withPaidYear(2026)->create([
+        'pubkey' => $pubkey,
+        'npub' => (new Key)->convertPublicKeyToBech32($pubkey),
+    ]);
 
-    $this->travelTo(Carbon::parse('2027-01-01 00:00:01'));
+    $this->travelTo(Carbon::parse('2027-01-01 00:00:01', 'Europe/Berlin'));
 
     $call = invoiceCall($privkey, year: 2027);
 

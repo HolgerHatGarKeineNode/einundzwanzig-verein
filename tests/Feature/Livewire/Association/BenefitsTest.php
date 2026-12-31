@@ -2,11 +2,13 @@
 
 use App\Enums\AssociationStatus;
 use App\Models\EinundzwanzigPleb;
+use App\Models\ProjectProposal;
 use App\Services\Nostr\Nip05Directory;
 use App\Services\Nostr\Nip05Status;
 use App\Support\NostrAuth;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
@@ -205,4 +207,20 @@ it('restores a well-formed nip05 status unchanged from the wire', function () {
     expect($status->handles)->toBe(['satoshi'])
         ->and($status->mismatch)->toBeTrue()
         ->and($status->verifiedHandle)->toBe('satoshi');
+});
+
+it('keeps benefits, news and project submissions available through March without settling the new fee', function () {
+    $pleb = EinundzwanzigPleb::factory()->active()->withPaidYear(2026)->create();
+    NostrAuth::login($pleb->pubkey);
+
+    $this->travelTo(Carbon::parse('2027-03-31 23:59:59', 'Europe/Berlin'));
+    expect($pleb->hasPaidMembership())->toBeFalse()
+        ->and(Gate::forUser(NostrAuth::user())->allows('create', ProjectProposal::class))->toBeTrue();
+    Livewire::test('association.benefits')->assertSee('Mitgliedschaft aktiv');
+    Livewire::test('association.news')->assertSet('isAllowed', true);
+
+    $this->travelTo(Carbon::parse('2027-04-01 00:00:00', 'Europe/Berlin'));
+    expect(Gate::forUser(NostrAuth::user())->allows('create', ProjectProposal::class))->toBeFalse();
+    Livewire::test('association.benefits')->assertSee('Dienste gesperrt');
+    Livewire::test('association.news')->assertSet('isAllowed', false);
 });

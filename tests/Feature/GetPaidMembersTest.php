@@ -160,3 +160,32 @@ test('nip05_handle is null in response when not set', function () {
     $json = $response->json();
     expect($json[0]['nip05_handle'])->toBeNull();
 });
+
+it('keeps eligible NIP-05 handles in the 2027 directory only during the renewal grace period', function () {
+    $this->travelTo('2027-03-31 12:00:00');
+
+    $renewing = EinundzwanzigPleb::factory()->withPaidYear(2026)->create([
+        'association_status' => AssociationStatus::PASSIVE,
+        'nip05_handle' => 'renewing',
+    ]);
+    $paid = EinundzwanzigPleb::factory()->active()->withPaidYear(2026)->withPaidYear(2027)->create();
+    EinundzwanzigPleb::factory()->active()->withPaidYear(2025)->create();
+    EinundzwanzigPleb::factory()->withPaidYear(2026)->create();
+    EinundzwanzigPleb::factory()->active()->withPaidYear(2026)->create([
+        'pubkey' => EinundzwanzigPleb::TOMBSTONE_PREFIX.fake()->sha1(),
+    ]);
+
+    $this->getJson('/api/members/2027')
+        ->assertOk()
+        ->assertJsonCount(2)
+        ->assertJsonFragment(['id' => $renewing->id, 'nip05_handle' => 'renewing'])
+        ->assertJsonFragment(['id' => $paid->id]);
+
+    $this->getJson('/api/members/2028')->assertOk()->assertExactJson([]);
+
+    $this->travelTo('2027-04-01 12:00:00');
+    $this->getJson('/api/members/2027')
+        ->assertOk()
+        ->assertJsonCount(1)
+        ->assertJsonPath('0.id', $paid->id);
+});

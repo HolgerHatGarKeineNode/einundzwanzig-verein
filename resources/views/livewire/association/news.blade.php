@@ -55,7 +55,7 @@ class extends Component
         if ($this->currentPleb->isBoardMember()) {
             $this->isAllowed = true;
             $this->canEdit = true;
-        } elseif ($this->currentPleb->hasPaidMembership()) {
+        } elseif ($this->currentPleb->hasMembershipBenefits()) {
             $this->isAllowed = true;
         }
     }
