@@ -47,16 +47,14 @@ class GetPaidMembers extends Controller
 {
     public function __invoke(string $year): JsonResponse
     {
-        if ($year === 'current') {
-            $year = (string) app(MembershipService::class)->currentYear();
-        }
+        $feeYear = $year === 'current' ? app(MembershipService::class)->currentYear() : (int) $year;
 
         $paidMembers = EinundzwanzigPleb::query()
-            ->where(function (Builder $members) use ($year): void {
+            ->where(function (Builder $members) use ($feeYear): void {
                 $members->whereHas('paymentEvents', fn (Builder $payments) => $payments
-                    ->where('year', $year)->where('paid', true));
+                    ->where('year', $feeYear)->where('paid', true));
 
-                if ($year === '2027' && MembershipService::inRenewalGracePeriod()) {
+                if ($feeYear === 2027 && MembershipService::inRenewalGracePeriod()) {
                     $members->orWhere(fn (Builder $renewals) => $renewals
                         ->where('association_status', '!=', AssociationStatus::DEFAULT)
                         ->whereHas('paymentEvents', fn (Builder $payments) => $payments

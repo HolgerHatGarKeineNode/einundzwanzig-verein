@@ -25,7 +25,8 @@ Route::get('/nostr/profile/{key}', GetProfile::class)
     ->where('key', '[0-9a-f]{64}')
     ->middleware('throttle:nostr-profiles');
 
-Route::get('/members/{year}', GetPaidMembers::class);
+Route::get('/members/{year}', GetPaidMembers::class)
+    ->where('year', 'current|[0-9]{4}');
 
 /*
  * Die versionierte Mitgliedschafts-API.

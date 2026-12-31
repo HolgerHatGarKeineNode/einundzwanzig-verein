@@ -161,6 +161,10 @@ test('nip05_handle is null in response when not set', function () {
     expect($json[0]['nip05_handle'])->toBeNull();
 });
 
+it('rejects invalid directory years before querying the integer fee year', function (string $year) {
+    $this->getJson('/api/members/'.$year)->assertNotFound();
+})->with(['unknown', 'current2027', '2027x', '202', '999999999999']);
+
 it('keeps eligible NIP-05 handles in the 2027 directory only during the renewal grace period', function () {
     $this->travelTo('2027-03-31 12:00:00');
 
