@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 
 /**
  * GET /api/members/{year} — Mitgliederliste fuer externe Dienste wie NIP-05.
+ * /api/members/current folgt dem Beitragsjahr automatisch.
  * Im ersten Quartal 2027 zaehlt fuer 2027 auch der bezahlte Beitrag von 2026.
  *
  * BEWUSST UNAUTHENTIFIZIERT (entschieden 2026-08-06). Das ist kein Versehen und kein
@@ -46,6 +47,10 @@ class GetPaidMembers extends Controller
 {
     public function __invoke(string $year): JsonResponse
     {
+        if ($year === 'current') {
+            $year = (string) app(MembershipService::class)->currentYear();
+        }
+
         $paidMembers = EinundzwanzigPleb::query()
             ->where(function (Builder $members) use ($year): void {
                 $members->whereHas('paymentEvents', fn (Builder $payments) => $payments

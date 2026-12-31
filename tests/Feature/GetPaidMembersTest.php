@@ -189,3 +189,18 @@ it('keeps eligible NIP-05 handles in the 2027 directory only during the renewal 
         ->assertJsonCount(1)
         ->assertJsonPath('0.id', $paid->id);
 });
+
+it('switches the current service directory at Berlin midnight and expires only the grace entries in April', function () {
+    $previous = EinundzwanzigPleb::factory()->active()->withPaidYear(2026)->create();
+    $renewed = EinundzwanzigPleb::factory()->active()->withPaidYear(2027)->create();
+
+    $this->travelTo('2026-12-31T23:59:59+01:00');
+    $this->getJson('/api/members/current')->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $previous->id);
+
+    $this->travelTo('2027-01-01T00:00:00+01:00');
+    $this->getJson('/api/members/current')->assertOk()->assertJsonCount(2)
+        ->assertJsonFragment(['id' => $previous->id])->assertJsonFragment(['id' => $renewed->id]);
+
+    $this->travelTo('2027-04-01T00:00:00+02:00');
+    $this->getJson('/api/members/current')->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $renewed->id);
+});
