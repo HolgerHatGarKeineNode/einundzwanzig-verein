@@ -18,7 +18,7 @@ beforeEach(function () {
 
     // Create payment event for the current year
     $this->pleb->paymentEvents()->create([
-        'year' => date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => true,
         'event_id' => 'test_event_'.Str::random(40),

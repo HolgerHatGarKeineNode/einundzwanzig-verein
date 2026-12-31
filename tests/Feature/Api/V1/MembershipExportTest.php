@@ -47,7 +47,7 @@ function exportSubject(): array
     // fail for a reason that has nothing to do with the export.
     $paid = PaymentEvent::factory()->paid()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'amount' => 21000,
         'btc_pay_invoice' => 'inv-current',
         'event_id' => 'nostr-event-of-my-fee',
@@ -55,7 +55,7 @@ function exportSubject(): array
 
     PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year - 1,
+        'year' => testFeeYear() - 1,
         'amount' => 21000,
         'paid' => false,
         'btc_pay_invoice' => null,
@@ -66,7 +66,7 @@ function exportSubject(): array
         'payment_event_id' => $paid->id,
         'from_status' => AssociationStatus::DEFAULT,
         'to_status' => AssociationStatus::PASSIVE,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'granted_at' => Carbon::parse('2026-03-02 08:00:00'),
     ]);
 
@@ -110,7 +110,7 @@ it('hands out everything stored about the caller, including the fields every oth
         ->assertJsonPath('data.nostr_profile.about', 'my own about text');
 
     expect($call['response']->json('data.payments'))->toHaveCount(2)
-        ->and($call['response']->json('data.payments.0.year'))->toBe((int) now()->year)
+        ->and($call['response']->json('data.payments.0.year'))->toBe(testFeeYear())
         ->and($call['response']->json('data.payments.0.paid'))->toBeTrue()
         ->and($call['response']->json('data.payments.0.amount'))->toBe(21000)
         // Withheld from ordinary responses because no client needs them — but
@@ -119,7 +119,26 @@ it('hands out everything stored about the caller, including the fields every oth
         ->and($call['response']->json('data.payments.0.nostr_event_id'))->toBe('nostr-event-of-my-fee')
         ->and($call['response']->json('data.membership_grants'))->toHaveCount(1)
         ->and($call['response']->json('data.membership_grants.0.to_status'))->toBe('PASSIVE')
-        ->and($call['response']->json('data.membership_grants.0.year'))->toBe((int) now()->year);
+        ->and($call['response']->json('data.membership_grants.0.year'))->toBe(testFeeYear());
+});
+
+it('exports the grace period status without adding a 2027 payment or grant', function () {
+    $this->travelTo('2026-12-31T23:59:59+01:00');
+    $subject = exportSubject();
+
+    $this->travelTo('2027-01-01T00:00:00+01:00');
+    apiV1SignedGet('/api/v1/membership/export', EXP_CLIENT_KEY, $subject['privkey'])['response']
+        ->assertOk()
+        ->assertJsonPath('data.membership_status', 'member')
+        ->assertJsonCount(2, 'data.payments')
+        ->assertJsonPath('data.payments.0.year', 2026)
+        ->assertJsonCount(1, 'data.membership_grants')
+        ->assertJsonPath('data.membership_grants.0.year', 2026);
+
+    $this->travelTo('2027-04-01T00:00:00+02:00');
+    apiV1SignedGet('/api/v1/membership/export', EXP_CLIENT_KEY, $subject['privkey'])['response']
+        ->assertOk()
+        ->assertJsonPath('data.membership_status', 'lapsed');
 });
 
 it('exports the data of the signing pubkey and of nobody else', function () {

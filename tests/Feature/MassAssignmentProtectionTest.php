@@ -188,7 +188,7 @@ it('ignores paid and association_status sent to POST /api/v1/membership/applicat
 
     PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $subject['pleb']->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'paid' => false,
     ]);
 
@@ -211,7 +211,7 @@ it('ignores paid and association_status sent to POST /api/v1/membership/applicat
 
     expect($pleb->association_status)->toBe(AssociationStatus::DEFAULT)
         ->and($pleb->application_for)->toBeNull()
-        ->and((bool) $pleb->paymentEvents()->where('year', (int) now()->year)->value('paid'))->toBeFalse();
+        ->and((bool) $pleb->paymentEvents()->where('year', testFeeYear())->value('paid'))->toBeFalse();
 });
 
 it('refuses an application naming a foreign pubkey and writes nothing', function () {
@@ -305,7 +305,7 @@ it('ignores paid and association_status sent to the invoice endpoint', function 
 
     $response = apiV1SignedRequest(
         'POST',
-        '/api/v1/membership/payments/'.now()->year.'/invoice',
+        '/api/v1/membership/payments/'.testFeeYear().'/invoice',
         MASS_CLIENT_KEY,
         $subject['privkey'],
         [
@@ -314,7 +314,9 @@ it('ignores paid and association_status sent to the invoice endpoint', function 
         ],
     )['response'];
 
-    $response->assertOk()->assertJsonPath('data.payment.paid', false);
+    $response->assertOk()
+        ->assertJsonPath('data.payment.year', testFeeYear())
+        ->assertJsonPath('data.payment.paid', false);
 
     expect($subject['pleb']->fresh()->association_status)->toBe(AssociationStatus::DEFAULT)
         ->and((bool) PaymentEvent::query()->where('einundzwanzig_pleb_id', $subject['pleb']->id)->value('paid'))

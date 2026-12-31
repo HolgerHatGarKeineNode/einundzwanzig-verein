@@ -22,7 +22,7 @@ beforeEach(function () {
     $this->member->association_status = AssociationStatus::ACTIVE;
     $this->member->save();
     $this->member->paymentEvents()->create([
-        'year' => date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => true,
         'event_id' => 'test_event_'.Str::random(40),

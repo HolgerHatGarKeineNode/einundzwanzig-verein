@@ -207,4 +207,7 @@ it('switches the current service directory at Berlin midnight and expires only t
 
     $this->travelTo('2027-04-01T00:00:00+02:00');
     $this->getJson('/api/members/current')->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $renewed->id);
+
+    $this->travelTo('2028-01-01T00:00:00+01:00');
+    $this->getJson('/api/members/current')->assertOk()->assertExactJson([]);
 });
