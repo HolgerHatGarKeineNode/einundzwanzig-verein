@@ -190,11 +190,7 @@ class extends Component
             <div>
                 <flux:callout variant="warning" icon="exclamation-circle">
                     <flux:heading>Projektförderung kann nicht angelegt werden</flux:heading>
-                    <p>Um eine Projektförderung anzulegen, benötigst du:</p>
-                    <ul class="mt-2 ml-4 list-disc space-y-1">
-                        <li>Einen Vereinsstatus von mindestens 2 (Aktives Mitglied)</li>
-                        <li>Eine bezahlte Mitgliedschaft für das aktuelle Jahr ({{ now()->year }})</li>
-                    </ul>
+                    <p>Eine Projektförderung können Vorstandsmitglieder sowie passive, aktive und Ehrenmitglieder mit freigeschalteten Mitgliedsvorteilen beantragen.</p>
                     <p class="mt-4">
                         @if(!NostrAuth::check())
                             Bitte melde dich zunächst mit Nostr an.

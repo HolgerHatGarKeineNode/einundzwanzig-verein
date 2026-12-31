@@ -45,10 +45,16 @@ new class extends Component
                     $this->nip05Handle = $this->currentPleb->nip05_handle;
                     $this->nip05 = $nip05Directory->statusFor($this->currentPubkey, $this->nip05Handle);
                 }
-
-                $this->currentYearIsPaid = $this->currentPleb->hasMembershipBenefits();
             }
         }
+    }
+
+    public function booted(): void
+    {
+        $viewer = $this->viewer();
+        $this->currentYearIsPaid = $viewer !== null
+            && $viewer->is($this->currentPleb)
+            && $viewer->hasMembershipBenefits();
     }
 
     public function updatedNip05Handle(): void
@@ -91,7 +97,7 @@ new class extends Component
 }
 ?>
 
-<div class="mx-auto w-full max-w-3xl pb-32">
+<div x-data x-on:membership-benefits-changed.window="$wire.$refresh()" class="mx-auto w-full max-w-3xl pb-32">
     @php($isPayingMember = $currentPleb && $currentYearIsPaid)
 
     <x-page-header title="Vorteile deiner Mitgliedschaft">

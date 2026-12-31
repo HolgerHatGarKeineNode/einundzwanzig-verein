@@ -87,7 +87,7 @@ function retInvoiceCall(string $privkey, ?array $body = null): array
 {
     return apiV1SignedRequest(
         'POST',
-        '/api/v1/membership/payments/'.now()->year.'/invoice',
+        '/api/v1/membership/payments/'.testFeeYear().'/invoice',
         RET_CLIENT_KEY,
         $privkey,
         $body,
@@ -277,7 +277,7 @@ it('still ignores amount, currency and year next to a valid return address', fun
         'year' => 1970,
     ])['response']
         ->assertOk()
-        ->assertJsonPath('data.payment.year', (int) now()->year)
+        ->assertJsonPath('data.payment.year', testFeeYear())
         ->assertJsonPath('data.payment.amount', 21000)
         ->assertJsonPath('data.payment.currency', 'SATS');
 

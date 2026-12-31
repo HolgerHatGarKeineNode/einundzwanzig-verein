@@ -67,8 +67,9 @@ it('shows a member the relay profile with links and checks, but no membership ro
 });
 
 it('falls back to the portal profile and shows the board fee and DM inbox state', function () {
+    $this->travelTo('2027-01-01T00:00:00+01:00');
     [$board] = electionBoard(1);
-    $member = EinundzwanzigPleb::factory()->active()->create();
+    $member = EinundzwanzigPleb::factory()->active()->withPaidYear(2026)->create();
     Profile::query()->updateOrCreate(['pubkey' => $member->pubkey], ['name' => 'Ida aus dem Portal', 'picture' => null]);
     PlebDmRelay::query()->create(['einundzwanzig_pleb_id' => $member->id, 'event_id' => str_repeat('e', 64), 'event_created_at' => time(), 'relays' => ['wss://relay.example']]);
     stubProfileCards();
@@ -80,6 +81,7 @@ it('falls back to the portal profile and shows the board fee and DM inbox state'
         ->assertSee('data-test="check-picture" data-ok="no"', false)
         ->assertSee('data-test="card-portal"', false)
         ->assertSee('data-test="check-fee" data-ok="no"', false)
+        ->assertSee('Beitrag 2027 offen')
         ->assertSee('data-test="check-inbox" data-ok="yes"', false);
 });
 

@@ -224,6 +224,17 @@ function e2eCastChoices(ElectionRound $round, array $voter, array $choices): str
 /** @return array<string, mixed> */
 function e2eScenario(string $name, string $state): array
 {
+    if ($name === 'renewal') {
+        $member = e2eMember('Dora Dietrich', paid: false);
+        EinundzwanzigPleb::query()->findOrFail($member['id'])->paymentEvents()->create([
+            'year' => 2026,
+            'amount' => 21000,
+            'paid' => true,
+        ]);
+
+        return ['member' => $member];
+    }
+
     $board = e2eBoard($state);
     $stewardship = app(ElectionStewardship::class);
     $boardPleb = EinundzwanzigPleb::query()->findOrFail($board['id']);

@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\UniqueConstraintViolationException;
 
 /**
  * One row per BTCPay webhook delivery that carries a side effect.
@@ -55,29 +54,21 @@ class BtcPayWebhookDelivery extends Model
      * then re-runs the work is decided by `processed_at` alone — an unfinished
      * claim must be picked up again, or a delivery that died halfway would be
      * marked "seen" forever without its effects ever having happened.
-     */
-    /**
+     *
      * @param  array<string, mixed>  $attributes  Event flags worth keeping (manually_marked, over_paid)
      */
     public static function claim(string $key, string $type, ?string $deliveryId, ?string $invoiceId, bool $isRedelivery, array $attributes = []): ?self
     {
-        try {
-            $delivery = static::query()->create($attributes + [
-                'delivery_key' => $key,
-                'delivery_id' => $deliveryId,
-                'type' => $type,
-                'invoice_id' => $invoiceId,
-                'is_redelivery' => $isRedelivery,
-            ]);
-        } catch (UniqueConstraintViolationException) {
-            $delivery = static::query()->where('delivery_key', $key)->first();
-        }
+        $delivery = static::query()->createOrFirst(['delivery_key' => $key], [
+            'delivery_id' => $deliveryId,
+            'type' => $type,
+            'invoice_id' => $invoiceId,
+            'is_redelivery' => $isRedelivery,
+            'manually_marked' => $attributes['manually_marked'] ?? null,
+            'over_paid' => $attributes['over_paid'] ?? null,
+        ]);
 
-        if (! $delivery || $delivery->processed_at !== null) {
-            return null;
-        }
-
-        return $delivery;
+        return $delivery->processed_at === null ? $delivery : null;
     }
 
     public function markProcessed(): void

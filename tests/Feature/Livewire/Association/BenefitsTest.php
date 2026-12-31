@@ -216,11 +216,16 @@ it('keeps benefits, news and project submissions available through March without
     $this->travelTo(Carbon::parse('2027-03-31 23:59:59', 'Europe/Berlin'));
     expect($pleb->hasPaidMembership())->toBeFalse()
         ->and(Gate::forUser(NostrAuth::user())->allows('create', ProjectProposal::class))->toBeTrue();
-    Livewire::test('association.benefits')->assertSee('Mitgliedschaft aktiv');
-    Livewire::test('association.news')->assertSet('isAllowed', true);
+    $benefits = Livewire::test('association.benefits')->assertSee('Mitgliedschaft aktiv');
+    $news = Livewire::test('association.news')->assertSet('isAllowed', true);
 
     $this->travelTo(Carbon::parse('2027-04-01 00:00:00', 'Europe/Berlin'));
     expect(Gate::forUser(NostrAuth::user())->allows('create', ProjectProposal::class))->toBeFalse();
-    Livewire::test('association.benefits')->assertSee('Dienste gesperrt');
-    Livewire::test('association.news')->assertSet('isAllowed', false);
+    $benefits->call('$refresh')->assertSee('Dienste gesperrt')->assertDontSee('https://blossom.einundzwanzig.space');
+    $news->call('clearFilter')->assertSee('Zugriff auf News nicht möglich');
+
+    $pleb->paymentEvents()->create(['year' => 2027, 'amount' => 21000, 'paid' => true]);
+
+    $benefits->call('$refresh')->assertSee('Mitgliedschaft aktiv');
+    $news->call('$refresh')->assertSet('isAllowed', true);
 });

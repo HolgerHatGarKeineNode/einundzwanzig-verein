@@ -108,7 +108,7 @@
                     @else
                         <flux:icon.exclamation-triangle variant="micro" class="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
                     @endif
-                    <span class="text-text-primary">{{ $memberPaid ? __('Beitrag :year bezahlt', ['year' => now()->year]) : __('Beitrag :year offen', ['year' => now()->year]) }}</span>
+                    <span class="text-text-primary">{{ $memberPaid ? __('Beitrag :year bezahlt', ['year' => $feeYear]) : __('Beitrag :year offen', ['year' => $feeYear]) }}</span>
                 </li>
                 <li class="flex items-start gap-2 py-1" data-test="check-inbox" data-ok="{{ $memberInbox ? 'yes' : 'no' }}">
                     @if ($memberInbox)

@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\AssociationStatus;
 use App\Models\EinundzwanzigPleb;
+use App\Services\MembershipService;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -45,7 +46,7 @@ class EinundzwanzigPlebFactory extends Factory
     {
         return $this->afterCreating(function (EinundzwanzigPleb $pleb) {
             $pleb->paymentEvents()->create([
-                'year' => now()->year,
+                'year' => app(MembershipService::class)->currentYear(),
                 'amount' => 21000,
                 'paid' => true,
                 'event_id' => 'test_event_'.fake()->sha256(),
@@ -56,7 +57,7 @@ class EinundzwanzigPlebFactory extends Factory
     /**
      * A paid fee for exactly this year, whatever the clock says.
      *
-     * withPaidCurrentYear() takes the year of now() when the record is made;
+     * withPaidCurrentYear() uses the association’s fee year when the record is made;
      * a test that moves the clock afterwards, or needs a year other than the
      * current one, names it here. Chain it for several years.
      */

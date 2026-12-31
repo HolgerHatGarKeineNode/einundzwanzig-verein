@@ -96,7 +96,7 @@ function nfSignedCall(?array $attributes = null, bool $paid = false): TestRespon
         if ($paid) {
             PaymentEvent::factory()->paid()->create([
                 'einundzwanzig_pleb_id' => $pleb->id,
-                'year' => (int) now()->year,
+                'year' => testFeeYear(),
             ]);
         }
     }

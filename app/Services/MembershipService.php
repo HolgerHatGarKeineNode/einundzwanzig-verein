@@ -20,7 +20,7 @@ use App\Models\PaymentReversal;
 use App\Models\PaymentReview;
 use App\Models\Profile;
 use App\Services\Election\ElectoralRoll;
-use Illuminate\Database\UniqueConstraintViolationException;
+use App\Support\DisplayTime;
 use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -88,6 +88,10 @@ class MembershipService
      */
     public const LIGHTNING_PAYMENT_METHOD_ID = 'BTC-LN';
 
+    public const RENEWAL_START = '2027-01-01';
+
+    public const RENEWAL_END = '2027-04-01';
+
     public function __construct(protected BtcPayClient $btcPay, protected ElectoralRoll $electoralRoll) {}
 
     /**
@@ -135,15 +139,15 @@ class MembershipService
 
     public function currentYear(): int
     {
-        return self::inRenewalGracePeriod() ? 2027 : (int) now()->year;
+        return (int) now(DisplayTime::zone())->year;
     }
 
     /** The one-off extension starts at German midnight, even on UTC servers. */
     public static function inRenewalGracePeriod(): bool
     {
-        $today = now('Europe/Berlin')->toDateString();
+        $today = now(DisplayTime::zone())->toDateString();
 
-        return $today >= '2027-01-01' && $today < '2027-04-01';
+        return $today >= self::RENEWAL_START && $today < self::RENEWAL_END;
     }
 
     /**
@@ -245,16 +249,14 @@ class MembershipService
             return $paymentEvents->first();
         }
 
-        try {
-            $paymentEvent = $pleb->paymentEvents()->create([
-                'year' => $year,
-                'amount' => $this->assertFeeConfigured(),
-            ]);
-        } catch (UniqueConstraintViolationException) {
-            return $pleb->paymentEvents()->where('year', $year)->firstOrFail();
-        }
+        $paymentEvent = $pleb->paymentEvents()->createOrFirst(
+            ['year' => $year],
+            ['amount' => $this->assertFeeConfigured()],
+        );
 
-        PublishPaymentEventToNostr::dispatch($paymentEvent->id);
+        if ($paymentEvent->wasRecentlyCreated) {
+            PublishPaymentEventToNostr::dispatch($paymentEvent->id);
+        }
 
         return $paymentEvent;
     }
@@ -287,7 +289,9 @@ class MembershipService
      * the payer to the checkout immediately and would never look at it. Every
      * caller that wants it asks for it; none pays for it by default.
      *
-     * @return array{payment_event: PaymentEvent, invoice: array<string, mixed>|null, checkout_url: string, created: bool}
+     * A fee settled without a BTCPay invoice has no checkout URL.
+     *
+     * @return array{payment_event: PaymentEvent, invoice: array<string, mixed>|null, checkout_url: string|null, created: bool}
      */
     public function createInvoice(EinundzwanzigPleb $pleb, ?int $year = null, string $orderId = '', ?string $returnUrl = null): array
     {
@@ -309,7 +313,7 @@ class MembershipService
                 ->lockForUpdate()
                 ->first() ?? $paymentEvent;
 
-            if ($locked->btc_pay_invoice) {
+            if ($locked->paid || $locked->btc_pay_invoice) {
                 return ['payment_event' => $locked, 'invoice' => null, 'created' => false];
             }
 
@@ -340,8 +344,9 @@ class MembershipService
 
         $invoiceId = (string) $result['payment_event']->btc_pay_invoice;
 
-        $result['checkout_url'] = $result['invoice']['checkoutLink']
-            ?? $this->btcPay->checkoutUrl($invoiceId);
+        $result['checkout_url'] = $invoiceId === ''
+            ? null
+            : ($result['invoice']['checkoutLink'] ?? $this->btcPay->checkoutUrl($invoiceId));
 
         return $result;
     }
@@ -514,8 +519,8 @@ class MembershipService
      *
      * Precedence, and why: the membership CATEGORY is asked first. Anyone who
      * ever paid carries a category, and for them the only open question is
-     * whether benefits still apply — `member` if so, `lapsed` if that
-     * is not. `lapsed` is the case that makes this method necessary at all:
+     * whether benefits still apply. The 2026 fee covers the first quarter of
+     * 2027. Outside the extension a missed renewal means `lapsed` even if
      * the enum still says ACTIVE while the statutes no longer do.
      *
      * Only for a record without a category does the application matter. Note

@@ -29,7 +29,7 @@ it('answers 200 without any NIP-98 signature', function () {
     // endpoint been wired into the api.v1 group by accident, this would be 401.
     expect($response->json('data.fee'))->toBe((int) config('einundzwanzig.config.membership_fee'))
         ->and($response->json('data.currency'))->toBe(config('einundzwanzig.config.currency'))
-        ->and($response->json('data.year'))->toBe((int) date('Y'));
+        ->and($response->json('data.year'))->toBe(testFeeYear());
 });
 
 it('rejects a request without a client key', function () {

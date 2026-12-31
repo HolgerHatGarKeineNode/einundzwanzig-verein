@@ -12,7 +12,8 @@
             @if (! \App\Support\NostrAuth::check())
                 {{ __('Bitte melde dich zunächst mit Nostr an.') }}
             @else
-                {{ __('Mitmachen können Ehrenmitglieder sowie aktive und passive Mitglieder, die den Beitrag für :year oder :previousYear bezahlt haben.', ['year' => now()->year, 'previousYear' => now()->year - 1]) }}
+                @php($feeYear = app(\App\Services\MembershipService::class)->currentYear())
+                {{ __('Mitmachen können Ehrenmitglieder sowie aktive und passive Mitglieder, die den Beitrag für :year oder :previousYear bezahlt haben.', ['year' => $feeYear, 'previousYear' => $feeYear - 1]) }}
             @endif
         </flux:callout.text>
         @if (\App\Support\NostrAuth::check())

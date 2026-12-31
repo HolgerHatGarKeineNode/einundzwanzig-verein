@@ -41,10 +41,10 @@ it('creates an invoice even though no relay can be reached', function () {
     NostrAuth::login($pleb->pubkey);
 
     Livewire::test('association.profile')
-        ->call('pay', date('Y').':'.$pleb->pubkey)
+        ->call('pay')
         ->assertRedirect('https://btcpay.test/i/invoice-no-relay');
 
-    expect($pleb->paymentEvents()->where('year', date('Y'))->first()->btc_pay_invoice)
+    expect($pleb->paymentEvents()->where('year', testFeeYear())->first()->btc_pay_invoice)
         ->toBe('invoice-no-relay');
 });
 

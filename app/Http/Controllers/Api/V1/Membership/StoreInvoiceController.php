@@ -52,9 +52,9 @@ class StoreInvoiceController extends ApiV1Controller
     /**
      * Start, or hand back, the BTCPay checkout for one annual fee.
      *
-     * Send the payer to `checkout_url`. `created` is false when an invoice for
-     * that year already existed and the caller is being handed that one rather
-     * than a second one — that is the normal idempotent answer, not an error.
+     * Check `payment.paid` first. A settled fee needs no checkout, even when
+     * there is no invoice on record. For an unpaid fee, send the payer to
+     * `checkout_url`. Repeated calls return the existing invoice with `created: false`.
      *
      * `bolt11` is the Lightning payment request of the same invoice, for a
      * client that can pay it in-app instead of opening the checkout page. It
@@ -136,7 +136,7 @@ class StoreInvoiceController extends ApiV1Controller
             'payment_event' => $result['payment_event'],
             'checkout_url' => $result['checkout_url'],
             /*
-             * BOTH PATHS, and asked for here rather than inside
+             * For unpaid fees on both paths, asked for here rather than inside
              * `createInvoice()` because it costs a second BTCPay round trip
              * that the association's own profile page — the other caller of
              * that method — would pay for and never read. `invoice` is the
@@ -146,10 +146,12 @@ class StoreInvoiceController extends ApiV1Controller
              * rather than throwing when BTCPay does not cooperate. Nothing
              * else in this response depends on it.
              */
-            'bolt11' => $this->membership->lightningInvoiceFor(
-                (string) $result['payment_event']->btc_pay_invoice,
-                $result['invoice'],
-            ),
+            'bolt11' => $result['payment_event']->paid
+                ? null
+                : $this->membership->lightningInvoiceFor(
+                    (string) $result['payment_event']->btc_pay_invoice,
+                    $result['invoice'],
+                ),
             'created' => $result['created'],
         ]);
     }

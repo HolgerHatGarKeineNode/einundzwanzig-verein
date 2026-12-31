@@ -54,7 +54,7 @@ it('denies a guest', function (string $ability) {
 
 it('denies a logged-in non-member even with a settled payment', function (string $ability) {
     $nonMember = EinundzwanzigPleb::factory()->withPaidCurrentYear()->create();
-    $nonMember->paymentEvents()->create(['year' => now()->year - 1, 'amount' => 21000, 'paid' => true]);
+    $nonMember->paymentEvents()->create(['year' => testFeeYear() - 1, 'amount' => 21000, 'paid' => true]);
     $proposal = MemberProposal::factory()->create();
 
     expect(proposalGate($nonMember)->allows($ability, participationArguments($ability, $proposal)))->toBeFalse();
@@ -69,18 +69,26 @@ it('lets an honorary member take part without any fee', function (string $abilit
 })->with('participation abilities');
 
 it('lets a member whose fee was paid for the previous year take part', function (string $ability) {
+    $this->travelTo('2027-04-01T00:00:00+02:00');
     $member = EinundzwanzigPleb::factory()->active()->create();
-    $member->paymentEvents()->create(['year' => now()->year - 1, 'amount' => 21000, 'paid' => true]);
-    $member->paymentEvents()->create(['year' => now()->year, 'amount' => 21000, 'paid' => false]);
+    $member->paymentEvents()->create(['year' => testFeeYear() - 1, 'amount' => 21000, 'paid' => true]);
+    $member->paymentEvents()->create(['year' => testFeeYear(), 'amount' => 21000, 'paid' => false]);
     $proposal = MemberProposal::factory()->create();
 
     expect(proposalGate($member)->allows($ability, participationArguments($ability, $proposal)))->toBeTrue();
 })->with('participation abilities');
 
+it('allows a new member to participate from Berlin midnight on New Year’s Day', function () {
+    $member = EinundzwanzigPleb::factory()->active()->withPaidYear(2027)->create();
+    $this->travelTo('2027-01-01T00:00:00+01:00');
+
+    expect(proposalGate($member)->allows('create', MemberProposal::class))->toBeTrue();
+});
+
 it('denies a member whose last paid fee is two years back', function (string $ability) {
     $member = EinundzwanzigPleb::factory()->active()->create();
-    $member->paymentEvents()->create(['year' => now()->year - 2, 'amount' => 21000, 'paid' => true]);
-    $member->paymentEvents()->create(['year' => now()->year - 1, 'amount' => 21000, 'paid' => false]);
+    $member->paymentEvents()->create(['year' => testFeeYear() - 2, 'amount' => 21000, 'paid' => true]);
+    $member->paymentEvents()->create(['year' => testFeeYear() - 1, 'amount' => 21000, 'paid' => false]);
     $proposal = MemberProposal::factory()->create();
 
     expect(proposalGate($member)->allows($ability, participationArguments($ability, $proposal)))->toBeFalse();

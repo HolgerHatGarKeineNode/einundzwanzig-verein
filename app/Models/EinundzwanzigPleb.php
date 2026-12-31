@@ -248,15 +248,19 @@ class EinundzwanzigPleb extends Authenticatable implements CipherSweetEncrypted,
     {
         $year ??= app(MembershipService::class)->currentYear();
 
-        return $this->hasPaidMembership($year)
-            || ($year === 2027 && MembershipService::inRenewalGracePeriod() && $this->hasPaidMembership(2026));
+        $years = $year === 2027 && MembershipService::inRenewalGracePeriod() ? [2026, 2027] : [$year];
+
+        return ! $this->isErased()
+            && $this->association_status->isMembership()
+            && $this->paymentEvents()->whereIn('year', $years)->where('paid', true)->exists();
     }
 
     public function needsRenewalReminder(): bool
     {
         return MembershipService::inRenewalGracePeriod()
-            && $this->hasPaidMembership(2026)
-            && ! $this->hasPaidMembership(2027);
+            && ! $this->isErased()
+            && $this->association_status->isMembership()
+            && (int) $this->paymentEvents()->whereIn('year', [2026, 2027])->where('paid', true)->max('year') === 2026;
     }
 
     /** Actual settlement only, including during the renewal period. */

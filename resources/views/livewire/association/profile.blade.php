@@ -74,6 +74,9 @@ new class extends Component
     public bool $currentYearIsPaid = false;
 
     #[Locked]
+    public ?int $feeYear = null;
+
+    #[Locked]
     public ?string $currentPubkey = null;
 
     #[Locked]
@@ -91,6 +94,7 @@ new class extends Component
 
     protected $listeners = [
         'nostrLoggedOut' => 'handleNostrLoggedOut',
+        'membership-benefits-changed' => 'listenForPayment',
     ];
 
     public function mount(Nip05Directory $nip05Directory): void
@@ -204,7 +208,7 @@ new class extends Component
         $this->nip05 = $nip05Directory->statusFor($this->currentPubkey, $this->profileForm->nip05Handle, fresh: true);
     }
 
-    public function pay($comment): mixed
+    public function pay(): mixed
     {
         if (! $this->currentPleb) {
             return redirect()->route('association.profile');
@@ -212,18 +216,38 @@ new class extends Component
 
         $member = $this->actingPleb();
 
+        if ($this->feeYear !== $this->membership()->currentYear()) {
+            $this->listenForPayment();
+            Flux::toast('Das Beitragsjahr hat gewechselt. Bitte prüfe den neuen Beitrag.');
+
+            return null;
+        }
+
         $paymentEvent = $this->resolveCurrentPaymentEvent();
         $this->resetInvoiceMeta();
-        $this->syncPaymentEventStatus($paymentEvent);
+        $paymentEvent = $this->syncPaymentEventStatus($paymentEvent);
+
+        if ($paymentEvent->paid) {
+            $this->dispatch('membership-paid');
+            $this->loadPayments();
+
+            return null;
+        }
 
         try {
             $result = $this->membership()->createInvoice(
                 $member,
-                $this->membership()->currentYear(),
-                (string) $comment,
+                $this->feeYear,
+                $this->feeYear.':'.$member->pubkey,
                 // Back here after the checkout, still with the way to the election.
                 $this->from === 'election' ? route('association.profile', ['from' => 'election']) : null,
             );
+
+            if ($result['payment_event']->paid) {
+                $this->listenForPayment();
+
+                return null;
+            }
 
             if ($result['created']) {
                 $this->applyInvoiceMeta($result['invoice']);
@@ -258,14 +282,19 @@ new class extends Component
             return;
         }
 
+        $this->actingPleb();
+        $previousYear = $this->feeYear;
         $paymentEvent = $this->resolveCurrentPaymentEvent();
+
+        if ($previousYear !== $this->feeYear) {
+            $this->resetInvoiceMeta();
+            $this->amountToPay = $this->membership()->fee();
+        }
 
         if ($paymentEvent->paid) {
             if (! $this->currentYearIsPaid) {
-                $this->dispatch('membership-paid');
-
-                // The webhook may just have made this person a member.
                 $this->currentPleb->refresh();
+                $this->dispatch('membership-paid');
             }
 
             $this->showPaidStatus();
@@ -326,13 +355,14 @@ new class extends Component
 
     protected function resolveCurrentPaymentEvent(): PaymentEvent
     {
-        $paymentEvent = $this->membership()->resolvePaymentEvent($this->currentPleb, $this->membership()->currentYear());
+        $this->feeYear = $this->membership()->currentYear();
+        $paymentEvent = $this->membership()->resolvePaymentEvent($this->currentPleb, $this->feeYear);
 
         $this->currentPleb->setRelation(
             'paymentEvents',
             $this->currentPleb
                 ->paymentEvents()
-                ->where('year', $this->membership()->currentYear())
+                ->where('year', $this->feeYear)
                 ->orderBy('id')
                 ->get(),
         );
@@ -342,6 +372,13 @@ new class extends Component
 
     protected function syncPaymentEventStatus(PaymentEvent $paymentEvent): PaymentEvent
     {
+        if ($paymentEvent->paid) {
+            $this->showPaidStatus();
+            $this->currentYearIsPaid = true;
+
+            return $paymentEvent;
+        }
+
         if (! $paymentEvent->btc_pay_invoice) {
             $this->invoiceStatusVariant = 'info';
             $this->invoiceStatusMessage = 'Noch keine Rechnung gestartet. Klicke auf „Sats bezahlen“, um eine neue Rechnung zu erstellen.';
@@ -351,13 +388,6 @@ new class extends Component
             $this->invoiceExpiresAtDisplay = null;
             $this->invoiceExpiresIn = null;
             $this->currentYearIsPaid = (bool) $paymentEvent->paid;
-
-            return $paymentEvent;
-        }
-
-        if ($paymentEvent->paid) {
-            $this->showPaidStatus();
-            $this->currentYearIsPaid = true;
 
             return $paymentEvent;
         }
@@ -860,7 +890,7 @@ new class extends Component
                 @if($this->shouldPollPayment())
                     <div wire:poll.20s="listenForPayment"></div>
                 @endif
-                <h2 id="membership-fee" class="text-xl font-bold leading-tight text-text-primary">Mitgliedsbeitrag</h2>
+                <h2 id="membership-fee" class="text-xl font-bold leading-tight text-text-primary">Mitgliedsbeitrag {{ $feeYear }}</h2>
 
                 <div class="mt-4 flex flex-col gap-4">
                     @if($currentPleb->paymentEvents->last()?->event_id)
@@ -901,7 +931,7 @@ new class extends Component
                     <div>
                         @if(!$currentYearIsPaid)
                             <flux:button
-                                wire:click="pay('{{ $this->membership()->currentYear() }}:{{ $currentPubkey }}')"
+                                wire:click="pay"
                                 variant="primary"
                                 icon="bolt"
                                 class="min-h-12 w-full px-8 text-lg sm:w-auto">

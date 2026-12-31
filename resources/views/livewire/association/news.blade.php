@@ -47,17 +47,14 @@ class extends Component
     public function mount(): void
     {
         $this->currentPleb = $this->viewer();
+    }
 
-        if (! $this->currentPleb) {
-            return;
-        }
-
-        if ($this->currentPleb->isBoardMember()) {
-            $this->isAllowed = true;
-            $this->canEdit = true;
-        } elseif ($this->currentPleb->hasMembershipBenefits()) {
-            $this->isAllowed = true;
-        }
+    public function booted(): void
+    {
+        $viewer = $this->viewer();
+        $sameMember = $viewer !== null && $viewer->is($this->currentPleb);
+        $this->canEdit = $sameMember && $viewer->isBoardMember();
+        $this->isAllowed = $this->canEdit || ($sameMember && $viewer->hasMembershipBenefits());
     }
 
     /**
@@ -162,7 +159,7 @@ class extends Component
 };
 ?>
 
-<div @class(['mx-auto w-full pb-32', 'max-w-5xl' => $isAllowed && $canEdit, 'max-w-3xl' => ! ($isAllowed && $canEdit)])>
+<div x-data x-on:membership-benefits-changed.window="$wire.$refresh()" @class(['mx-auto w-full pb-32', 'max-w-5xl' => $isAllowed && $canEdit, 'max-w-3xl' => ! ($isAllowed && $canEdit)])>
     @if($isAllowed)
         <x-page-header title="News" />
 
@@ -323,11 +320,7 @@ class extends Component
         <flux:callout variant="warning" icon="exclamation-circle">
             <flux:callout.heading>Zugriff auf News nicht möglich</flux:callout.heading>
             <flux:callout.text>
-                <p>Um die News einzusehen, benötigst du:</p>
-                <ul class="mt-2 ml-5 list-disc space-y-1">
-                    <li>Einen Vereinsstatus von "Aktives Mitglied"</li>
-                    <li>Eine bezahlte Mitgliedschaft für das aktuelle Jahr ({{ now()->year }})</li>
-                </ul>
+                <p>Die News sind für passive, aktive und Ehrenmitglieder mit freigeschalteten Mitgliedsvorteilen verfügbar.</p>
                 <p class="mt-4">
                     @if(!NostrAuth::check())
                         Bitte melde dich zunächst mit Nostr an.

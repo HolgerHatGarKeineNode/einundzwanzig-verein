@@ -117,6 +117,12 @@ new class extends Component
         $this->isAllowed = $this->isAuthorized();
     }
 
+    #[Computed]
+    public function feeYear(): int
+    {
+        return app(MembershipService::class)->currentYear();
+    }
+
     /**
      * Base query for the member listing. Search matches the unencrypted
      * `profile.name` and `npub` columns only — never the CipherSweet-encrypted
@@ -136,7 +142,7 @@ new class extends Component
             ->with([
                 'profile',
                 'paymentEvents' => fn ($query) => $query
-                    ->where('year', now()->year)
+                    ->where('year', $this->feeYear)
                     ->where('paid', true),
             ]);
 
@@ -150,7 +156,7 @@ new class extends Component
 
         if ($this->showPaidOnly) {
             $query->whereHas('paymentEvents', fn ($query) => $query
-                ->where('year', now()->year)
+                ->where('year', $this->feeYear)
                 ->where('paid', true)
             );
         }
@@ -284,7 +290,7 @@ new class extends Component
     {
         $this->ensureAuthorized();
 
-        $currentYear = now()->year;
+        $currentYear = $this->feeYear;
         $years = PaymentEvent::query()
             ->where('year', '>=', 2025)
             ->distinct()
@@ -444,7 +450,7 @@ new class extends Component
                 >
                     Aktueller Status
                 </flux:table.column>
-                <flux:table.column>Beitrag {{ now()->year }}</flux:table.column>
+                <flux:table.column>Beitrag {{ $this->feeYear }}</flux:table.column>
                 <flux:table.column>Aktionen</flux:table.column>
             </flux:table.columns>
 

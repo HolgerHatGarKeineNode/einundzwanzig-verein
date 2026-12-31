@@ -11,8 +11,8 @@ namespace App\Enums;
  * association deliberately does NOT implement that as a hard cut (plan
  * `docs/plans/2026-08-06T1114-mitgliedschafts-api.md`, "Beitrittsmodell"
  * point 4): the enum keeps its value and only the payment state moves. A
- * record reading ACTIVE with an unpaid current year is therefore no longer a
- * member under the statutes while still reading ACTIVE in the database.
+ * record may read ACTIVE after benefits lapse. The temporary renewal extension
+ * also allows benefits to continue while the new fee is unpaid.
  *
  * Whoever evaluates the enum on its own gets that case wrong, and two clients
  * evaluating it differently would publish two contradicting answers about the
@@ -27,9 +27,9 @@ enum MembershipStatus: string
     /** Applied for, current fee year still unpaid, not a member yet. */
     case AwaitingPayment = 'awaiting_payment';
 
-    /** A membership category AND the current fee year paid. */
+    /** A membership category with a paid fee or an active renewal extension. */
     case Member = 'member';
 
-    /** A membership category, but the current fee year is unpaid. */
+    /** A membership category with an unpaid fee and no renewal extension. */
     case Lapsed = 'lapsed';
 }

@@ -138,6 +138,7 @@ specs=(
     tests/e2e/election-layout.spec.js
     tests/e2e/election-tie.spec.js
     tests/e2e/login-stale-tab.spec.js
+    tests/e2e/membership-renewal.spec.js
     tests/e2e/wnj-nsec-guard.spec.js
     tests/e2e/dm-inbox.spec.js
     tests/e2e/ballot-signer-focus.spec.js

@@ -11,7 +11,6 @@ use App\Services\MembershipService;
 use App\Support\Board;
 use App\Support\NostrAuth;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use swentel\nostr\Key\Key as NostrKey;
 
@@ -374,6 +373,7 @@ it('forbids unauthorized members from reading the paginated list', function () {
 */
 
 it('keeps an erased member out of the board overview and the export', function () {
+    $this->travelTo('2027-01-01T00:00:00+01:00');
     EinundzwanzigPleb::factory()->create(['pubkey' => ALLOWED_ADMIN_PUBKEY]);
 
     $erasedPubkey = (new NostrKey)->getPublicKey(testPrivateKey());
@@ -387,7 +387,7 @@ it('keeps an erased member out of the board overview and the export', function (
 
     PaymentEvent::factory()->paid()->create([
         'einundzwanzig_pleb_id' => $erased->id,
-        'year' => (int) date('Y'),
+        'year' => 2027,
         'amount' => 21000,
     ]);
 
@@ -398,7 +398,7 @@ it('keeps an erased member out of the board overview and the export', function (
 
     PaymentEvent::factory()->paid()->create([
         'einundzwanzig_pleb_id' => $kept->id,
-        'year' => (int) date('Y'),
+        'year' => 2027,
         'amount' => 21000,
     ]);
 
@@ -528,19 +528,35 @@ it('changes a status as before when the election is a test, not announced, or fi
     expect($applicant->fresh()->association_status)->toBe(AssociationStatus::ACTIVE);
 })->with(['test', 'not announced', 'finished']);
 
-it('counts the fees of the new year from the first of January', function () {
-    $this->travelTo(Carbon::create(2031, 1, 1, 0, 30, 0, config('app.timezone')));
+it('exports the new fee column at Berlin midnight before anyone renews', function () {
+    $this->travelTo('2027-01-01T00:00:00+01:00');
+    EinundzwanzigPleb::factory()->active()->withPaidYear(2026)->create(['pubkey' => ALLOWED_ADMIN_PUBKEY]);
+    NostrAuth::login(ALLOWED_ADMIN_PUBKEY);
+
+    $component = Livewire::test('association.members.admin');
+    ob_start();
+    $component->instance()->exportCsv()->sendContent();
+    $csv = (string) ob_get_clean();
+
+    expect($csv)->toContain('Beitrag 2027')->toContain('Bezahlt;Offen');
+});
+
+it('counts the fees of the new year from the first of January', function (string $at, int $year) {
+    $this->travelTo($at);
     EinundzwanzigPleb::factory()->create(['pubkey' => ALLOWED_ADMIN_PUBKEY]);
-    $paidLastYear = EinundzwanzigPleb::factory()->active()->withPaidYear(2030)->create();
-    $paidThisYear = EinundzwanzigPleb::factory()->active()->withPaidYear(2031)->create();
+    $paidLastYear = EinundzwanzigPleb::factory()->active()->withPaidYear($year - 1)->create();
+    $paidThisYear = EinundzwanzigPleb::factory()->active()->withPaidYear($year)->create();
 
     NostrAuth::login(ALLOWED_ADMIN_PUBKEY);
 
     $paidOnly = Livewire::test('association.members.admin')
-        ->assertSee('Beitrag 2031')
+        ->assertSee('Beitrag '.$year)
         ->set('showPaidOnly', true);
 
     expect($paidOnly->instance()->plebs->pluck('id')->all())
         ->toContain($paidThisYear->id)
         ->not->toContain($paidLastYear->id);
-});
+})->with([
+    'Berlin renewal' => ['2027-01-01T00:00:00+01:00', 2027],
+    'normal year' => ['2031-01-01T00:30:00Z', 2031],
+]);

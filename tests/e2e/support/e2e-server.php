@@ -74,6 +74,8 @@ $app->booted(function ($app) use ($state): void {
     config([
         'einundzwanzig.config.current_board' => is_array($board) ? array_values($board) : [],
         'session.files' => $state.'/sessions',
+        // File mtimes and Chromium's cookie expiry use real time even when Carbon travels.
+        'session.lifetime' => config('session.lifetime') + (int) ceil(abs(now()->timestamp - time()) / 60),
         'logging.channels.single.path' => $state.'/laravel.log',
     ]);
 

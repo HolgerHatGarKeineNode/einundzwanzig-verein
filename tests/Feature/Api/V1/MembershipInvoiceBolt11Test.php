@@ -115,7 +115,7 @@ function bolt11InvoiceCall(string $privkey): array
 {
     return apiV1SignedRequest(
         'POST',
-        '/api/v1/membership/payments/'.now()->year.'/invoice',
+        '/api/v1/membership/payments/'.testFeeYear().'/invoice',
         BOLT11_CLIENT_KEY,
         $privkey,
     );
@@ -319,7 +319,7 @@ it('reports the lightning payment request on the refresh endpoint too', function
 
     PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => false,
         'btc_pay_invoice' => 'inv-open',
@@ -327,7 +327,7 @@ it('reports the lightning payment request on the refresh endpoint too', function
 
     apiV1SignedRequest(
         'POST',
-        '/api/v1/membership/payments/'.now()->year.'/refresh',
+        '/api/v1/membership/payments/'.testFeeYear().'/refresh',
         BOLT11_CLIENT_KEY,
         $privkey,
     )['response']

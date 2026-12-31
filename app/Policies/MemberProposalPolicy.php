@@ -8,6 +8,7 @@ use App\Enums\MemberProposalState;
 use App\Models\EinundzwanzigPleb;
 use App\Models\MemberProposal;
 use App\Models\MemberProposalComment;
+use App\Services\MembershipService;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -128,7 +129,7 @@ class MemberProposalPolicy
             return false;
         }
 
-        $currentYear = (int) now()->year;
+        $currentYear = app(MembershipService::class)->currentYear();
 
         return $pleb->hasPaidMembership($currentYear)
             || $pleb->hasPaidMembership($currentYear - 1);

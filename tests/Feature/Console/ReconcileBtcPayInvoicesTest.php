@@ -83,14 +83,14 @@ function reconcileInvoice(string $id, string $pubkey, array $overrides = []): ar
         'currency' => 'SATS',
         'createdTime' => now()->timestamp,
         'metadata' => [
-            'itemDesc' => 'Mitgliedsbeitrag '.now()->year.' von nostr:npub1whatever',
+            'itemDesc' => 'Mitgliedsbeitrag '.testFeeYear().' von nostr:npub1whatever',
             'orderId' => 'order-1',
             'orderUrl' => url()->route('association.profile'),
             'posData' => [
                 'event' => 'ev-1',
                 'pubkey' => $pubkey,
                 'npub' => 'npub1whatever',
-                'year' => (int) now()->year,
+                'year' => testFeeYear(),
                 // The marker that says "this is one of ours". Without it an
                 // invoice is left alone, however much it looks like a fee.
                 'source' => MembershipService::INVOICE_SOURCE,
@@ -113,7 +113,7 @@ it('adopts an orphaned invoice and books it through the same gate', function () 
 
     $payment = PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => false,
         'btc_pay_invoice' => null,
@@ -142,7 +142,7 @@ it('adopts an orphan but refuses to book it for the wrong amount', function () {
 
     $payment = PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => false,
         'btc_pay_invoice' => null,
@@ -183,7 +183,7 @@ it('strips the person out of the invoices of an erased member', function () {
 
     PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => true,
         'btc_pay_invoice' => 'inv-erased',
@@ -210,7 +210,7 @@ it('strips the person out of the invoices of an erased member', function () {
             && ! str_contains((string) ($metadata['itemDesc'] ?? ''), 'npub')
             // The fee year is not a personal reference and stays, so a later
             // run can still tell which year the invoice belonged to.
-            && ($metadata['posData']['year'] ?? null) === (int) now()->year;
+            && ($metadata['posData']['year'] ?? null) === testFeeYear();
     });
 });
 
@@ -224,7 +224,7 @@ it('leaves a living member´s invoice metadata alone', function () {
 
     PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => true,
         'btc_pay_invoice' => 'inv-live',
@@ -253,7 +253,7 @@ it('stays repeatable when BTCPay cannot be reached', function () {
 
     $payment = PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => false,
         'btc_pay_invoice' => null,
@@ -291,7 +291,7 @@ it('settles a pending invoice the webhook never reported', function () {
 
     $payment = PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => false,
         'btc_pay_invoice' => 'inv-pending',
@@ -310,7 +310,7 @@ it('writes nothing on a dry run', function () {
 
     PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => false,
         'btc_pay_invoice' => null,
@@ -364,7 +364,7 @@ it('does not destroy the Storno on a routine unattended run', function () {
 
     $payment = PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => true,
         'btc_pay_invoice' => 'inv-reversed',
@@ -392,7 +392,7 @@ it('leaves the amount of a past fee year untouched', function () {
 
     $old = PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year - 3,
+        'year' => testFeeYear() - 3,
         'amount' => 15000,
         'paid' => false,
         'event_id' => 'ev-2023',
@@ -444,7 +444,7 @@ it('refuses to adopt an invoice whose fee year cannot be established', function 
 
     PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => false,
         'btc_pay_invoice' => null,
@@ -513,7 +513,7 @@ it('recognises a pre-marker invoice however APP_URL happened to be written', fun
 
     PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => true,
         'btc_pay_invoice' => 'inv-legacy',
@@ -559,7 +559,7 @@ it('does not mistake a foreign host for our own profile route', function () {
 
     PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => true,
         'btc_pay_invoice' => 'inv-elsewhere',

@@ -87,7 +87,7 @@ it('reports "awaiting_payment" after an application while the year is unpaid', f
 
     PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) date('Y'),
+        'year' => testFeeYear(),
         'paid' => false,
     ]);
 
@@ -108,7 +108,7 @@ it('reports "member" for a category with the current year paid', function () {
 
     PaymentEvent::factory()->paid()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) date('Y'),
+        'year' => testFeeYear(),
     ]);
 
     apiV1SignedGet('/api/v1/membership/me', ME_CLIENT_KEY, $privkey)['response']
@@ -160,7 +160,7 @@ it('applies the one-off renewal grace period to membership without reporting a p
  */
 it('reports "lapsed" while association_status still reads ACTIVE', function () {
     $privkey = testPrivateKey();
-    $paidYear = (int) date('Y');
+    $paidYear = testFeeYear();
 
     $pleb = meMemberFor($privkey, [
         'association_status' => AssociationStatus::ACTIVE,

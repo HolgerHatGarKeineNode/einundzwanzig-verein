@@ -275,6 +275,12 @@ expect()->extend('toBeNostrHexKey', function () {
 |
 */
 
+/** Expected fee year in Germany, independent of PHP's UTC default. */
+function testFeeYear(): int
+{
+    return now('Europe/Berlin')->year;
+}
+
 /**
  * A freshly generated nostr private key, always 64 hex characters.
  *

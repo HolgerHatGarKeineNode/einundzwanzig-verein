@@ -37,13 +37,13 @@ it('shows outsiders the members-only notice and no proposal', function (?Einundz
 })->with('outsiders');
 
 it('tells a logged-in outsider the whole participation rule, both fee years included', function () {
-    $this->travelTo('2026-03-01');
-    NostrAuth::login(EinundzwanzigPleb::factory()->active()->withPaidYear(2024)->create()->pubkey);
+    $this->travelTo('2027-01-01T00:00:00+01:00');
+    NostrAuth::login(EinundzwanzigPleb::factory()->active()->withPaidYear(2025)->create()->pubkey);
 
     Livewire::test('association.proposals.index')
         ->assertSee('Ehrenmitglieder')
         ->assertSee('aktive und passive Mitglieder')
-        ->assertSee('für 2026 oder 2025 bezahlt');
+        ->assertSee('für 2027 oder 2026 bezahlt');
 });
 
 it('lists current proposals and keeps archived, hidden and withdrawn ones out', function () {

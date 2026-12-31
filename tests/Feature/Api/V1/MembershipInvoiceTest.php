@@ -93,7 +93,7 @@ function invMemberFor(string $privkey, array $attributes = []): EinundzwanzigPle
  */
 function invoiceCall(?string $privkey = null, ?int $year = null, ?array $body = null): array
 {
-    $year ??= (int) now()->year;
+    $year ??= testFeeYear();
 
     return apiV1SignedRequest(
         'POST',
@@ -108,7 +108,7 @@ it('requires a NIP-98 signature', function () {
     $this->withHeaders([
         'X-Api-Key' => INV_CLIENT_KEY,
         'Accept' => 'application/json',
-    ])->post('/api/v1/membership/payments/'.now()->year.'/invoice')
+    ])->post('/api/v1/membership/payments/'.testFeeYear().'/invoice')
         ->assertUnauthorized();
 
     Http::assertNothingSent();
@@ -132,11 +132,11 @@ it('lets a long-standing member without recorded consent create an invoice', fun
     $call['response']->assertOk()
         ->assertJsonPath('data.created', true)
         ->assertJsonPath('data.checkout_url', 'https://pay.einundzwanzig.space/i/inv-new')
-        ->assertJsonPath('data.payment.year', (int) now()->year)
+        ->assertJsonPath('data.payment.year', testFeeYear())
         ->assertJsonPath('data.payment.paid', false);
 
     expect($pleb->fresh()->statutes_accepted_at)->toBeNull()
-        ->and($pleb->paymentEvents()->where('year', (int) now()->year)->value('btc_pay_invoice'))
+        ->and($pleb->paymentEvents()->where('year', testFeeYear())->value('btc_pay_invoice'))
         ->toBe('inv-new');
 });
 
@@ -151,7 +151,7 @@ it('ignores amount, currency and year sent in the body', function () {
     ]);
 
     $call['response']->assertOk()
-        ->assertJsonPath('data.payment.year', (int) now()->year)
+        ->assertJsonPath('data.payment.year', testFeeYear())
         ->assertJsonPath('data.payment.amount', 21000)
         ->assertJsonPath('data.payment.currency', 'SATS');
 
@@ -166,9 +166,30 @@ it('ignores amount, currency and year sent in the body', function () {
     $paymentEvents = PaymentEvent::query()->get();
 
     expect($paymentEvents)->toHaveCount(1)
-        ->and((int) $paymentEvents->first()->year)->toBe((int) now()->year)
+        ->and((int) $paymentEvents->first()->year)->toBe(testFeeYear())
         ->and((int) $paymentEvents->first()->amount)->toBe(21000);
 });
+
+it('never offers another payment request for a settled fee', function (?string $invoiceId) {
+    $this->travelTo('2027-01-01T00:00:00+01:00');
+    $privkey = testPrivateKey();
+    $member = invMemberFor($privkey);
+    $fee = PaymentEvent::factory()->paid()->create([
+        'einundzwanzig_pleb_id' => $member->id,
+        'year' => 2027,
+        'btc_pay_invoice' => $invoiceId,
+    ]);
+
+    invoiceCall($privkey, year: 2027)['response']->assertOk()
+        ->assertJsonPath('data.created', false)
+        ->assertJsonPath('data.checkout_url', $invoiceId ? 'https://pay.einundzwanzig.space/i/inv-settled' : null)
+        ->assertJsonPath('data.bolt11', null)
+        ->assertJsonPath('data.payment.paid', true)
+        ->assertJsonPath('data.payment.receipt_url', $invoiceId ? 'https://pay.einundzwanzig.space/i/inv-settled/receipt' : null);
+
+    Http::assertNothingSent();
+    expect($fee->refresh()->btc_pay_invoice)->toBe($invoiceId);
+})->with(['manual payment' => [null], 'BTCPay settlement' => ['inv-settled']]);
 
 it('is idempotent per pubkey and year: one invoice, one BTCPay request', function () {
     /*
@@ -314,8 +335,8 @@ it('refuses any year but the current fee year', function () {
     $privkey = testPrivateKey();
     invMemberFor($privkey);
 
-    $past = invoiceCall($privkey, year: (int) now()->year - 1);
-    $future = invoiceCall($privkey, year: (int) now()->year + 1);
+    $past = invoiceCall($privkey, year: testFeeYear() - 1);
+    $future = invoiceCall($privkey, year: testFeeYear() + 1);
 
     foreach ([$past, $future] as $call) {
         $call['response']->assertNotFound()
@@ -441,7 +462,7 @@ it('still refuses when a fee year already exists, so no zero payload goes out', 
 
     PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => false,
         'btc_pay_invoice' => null,
@@ -455,5 +476,5 @@ it('still refuses when a fee year already exists, so no zero payload goes out', 
 
     Http::assertNothingSent();
 
-    expect($pleb->paymentEvents()->where('year', (int) now()->year)->value('btc_pay_invoice'))->toBeNull();
+    expect($pleb->paymentEvents()->where('year', testFeeYear())->value('btc_pay_invoice'))->toBeNull();
 });

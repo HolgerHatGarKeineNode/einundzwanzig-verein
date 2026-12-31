@@ -189,7 +189,7 @@ it('shows warning callout when access is denied', function () {
     Livewire::test('association.news')
         ->assertSet('isAllowed', false)
         ->assertSee('Zugriff auf News nicht möglich')
-        ->assertSee('Aktives Mitglied');
+        ->assertSee('freigeschalteten Mitgliedsvorteilen');
 });
 
 it('shows nostr login hint when not authenticated', function () {

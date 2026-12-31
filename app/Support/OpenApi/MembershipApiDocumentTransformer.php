@@ -332,8 +332,8 @@ class MembershipApiDocumentTransformer implements DocumentTransformer
         1. `GET /api/v1/membership/config` — the fee, the currency and the current fee year.
         2. `POST /api/v1/membership/applications` — the application and the consent to the statutes. This
            grants nothing on its own: the statutes tie the membership to the payment (Art. 4).
-        3. `POST /api/v1/membership/payments/{year}/invoice` — a BTCPay checkout for that fee year. Send
-           the payer to `checkout_url`.
+        3. `POST /api/v1/membership/payments/{year}/invoice` — a BTCPay checkout for that fee year.
+           Send the payer to `checkout_url` only if `payment.paid` is false.
         4. The settled payment grants the membership. It normally arrives as a BTCPay webhook; if that
            delivery is lost, `POST /api/v1/membership/payments/{year}/refresh` pulls the same result.
 
@@ -1136,18 +1136,18 @@ class MembershipApiDocumentTransformer implements DocumentTransformer
                 'checkout_url' => [
                     'type' => 'string',
                     'nullable' => true,
-                    'description' => 'The BTCPay checkout page to send the payer to. Null only on a refresh whose invoice BTCPay reported as expired or invalid — the fee year is then free again and a new invoice can be created.',
+                    'description' => 'The BTCPay checkout page to send the payer to. Null for fees settled without a BTCPay invoice and after a refresh clears an expired or invalid invoice. Only unpaid fees need a checkout.',
                     'examples' => ['https://pay.einundzwanzig.space/i/3T8xkPZbvhMzTMbY5rYWbA'],
                 ],
                 'bolt11' => [
                     'type' => 'string',
                     'nullable' => true,
-                    'description' => 'The Lightning payment request (BOLT11) of the same invoice, so that a client with a wallet can pay it without opening the checkout page. It is additive: null means "use `checkout_url`", never "something went wrong". Null when the invoice carries no Lightning payment method — which happens on real invoices of this store — and null again when BTCPay could not be asked in time. NULL IS NOT AN EXPIRY SIGNAL: BTCPay hands out the payment request of a long-dead invoice unchanged, so read the deadline from the invoice itself. It is the same 1440 minutes the checkout has, so there is no second deadline to track.',
+                    'description' => 'The Lightning payment request (BOLT11) of the same invoice, so that a client with a wallet can pay it without opening the checkout page. Null for a paid fee. For an unpaid invoice without a payment request, use `checkout_url`. Null when the invoice carries no Lightning payment method — which happens on real invoices of this store — and null again when BTCPay could not be asked in time. NULL IS NOT AN EXPIRY SIGNAL: BTCPay hands out the payment request of a long-dead invoice unchanged, so read the deadline from the invoice itself. It is the same 1440 minutes the checkout has, so there is no second deadline to track.',
                     'examples' => ['lnbc210u1p48naztpp5tl2nrhjn8skyy3jv0mlhfaugppmu6dv'],
                 ],
                 'created' => [
                     'type' => 'boolean',
-                    'description' => 'Whether THIS call created a BTCPay invoice. False means an invoice for that year already existed and you are being handed that one — the normal idempotent answer, not an error. A refresh never creates anything and always reports false.',
+                    'description' => 'Whether THIS call created a BTCPay invoice. False when the fee is already paid or the invoice already exists. A refresh never creates anything and always reports false.',
                 ],
                 'payment' => [
                     'description' => 'The annual fee this checkout belongs to, in the same shape an entry of `GET /api/v1/membership/payments` has.',

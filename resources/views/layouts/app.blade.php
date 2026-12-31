@@ -116,21 +116,8 @@
 </flux:header>
 
 <flux:main>
-    @if($signedInMember?->needsRenewalReminder())
-        <aside aria-labelledby="renewal-title" x-data x-on:membership-paid.window="$el.remove()"
-               class="mx-auto mb-8 flex max-w-5xl flex-col gap-4 rounded-lg border-2 border-warning bg-warning/10 p-5 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
-            <div class="max-w-prose">
-                <h2 id="renewal-title" class="text-2xl font-bold text-text-primary">Bitte bezahle deinen Mitgliedsbeitrag für 2027</h2>
-                <p class="mt-2 text-lg text-text-primary">
-                    Dein Beitrag für 2026 sichert dir deine Vorteile noch bis zum <strong>31. März 2027</strong>.
-                    Ohne Zahlung für 2027 verlierst du ab dem 1. April deine Mitgliedsvorteile, einschließlich deiner NIP-05-Adresse.
-                </p>
-            </div>
-            <a href="{{ route('association.profile') }}#membership-fee"
-               class="inline-flex min-h-12 shrink-0 items-center justify-center rounded-lg bg-warning px-6 py-3 text-lg font-bold text-black hover:underline">
-                Beitrag jetzt bezahlen
-            </a>
-        </aside>
+    @if($signedInMember?->association_status->isMembership() && now(\App\Support\DisplayTime::zone())->toDateString() < \App\Services\MembershipService::RENEWAL_END)
+        <livewire:association.renewal-reminder />
     @endif
     {{ $slot }}
 </flux:main>

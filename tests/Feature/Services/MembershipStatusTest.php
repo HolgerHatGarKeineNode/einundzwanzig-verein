@@ -43,7 +43,7 @@ it('reports awaiting_payment once an application is on record and the year is un
 
     PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'paid' => false,
     ]);
 
@@ -59,7 +59,7 @@ it('reports member for every category with the year settled', function (Associat
 
     PaymentEvent::factory()->paid()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
     ]);
 
     expect(membershipStatusOf($pleb))->toBe(MembershipStatus::Member);
@@ -80,7 +80,7 @@ it('reports member for every category with the year settled', function (Associat
  * rights.
  */
 it('reports lapsed in the following year while the category is untouched', function () {
-    $paidYear = (int) now()->year;
+    $paidYear = testFeeYear();
 
     $pleb = EinundzwanzigPleb::factory()->create([
         'association_status' => AssociationStatus::ACTIVE,
@@ -129,5 +129,5 @@ it('answers status() for a subject that has no record at all', function () {
         ->and($status['paid'])->toBeFalse()
         ->and($status['is_member'])->toBeFalse()
         ->and($status['applied_at'])->toBeNull()
-        ->and($status['year'])->toBe((int) now()->year);
+        ->and($status['year'])->toBe(testFeeYear());
 });

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\EinundzwanzigPleb;
 use App\Models\PlebDmRelay;
 use App\Models\Profile;
+use App\Services\MembershipService;
 use App\Support\NostrAuth;
 use App\Support\NostrAvatars;
 use Einundzwanzig\Group\Nostr\ProfileCache;
@@ -26,7 +27,7 @@ use Throwable;
  */
 class ProfileCard extends Controller
 {
-    public function __invoke(string $pubkey, ProfileCache $profiles): View
+    public function __invoke(string $pubkey, ProfileCache $profiles, MembershipService $membership): View
     {
         abort_unless(NostrAuth::check(), 403);
 
@@ -36,6 +37,7 @@ class ProfileCard extends Controller
         [$metadata, $updatedAt, $source] = $this->metadataOf($pubkey, $profiles);
         $npub = (new Key)->convertPublicKeyToBech32($pubkey);
         $member = EinundzwanzigPleb::query()->notErased()->where('pubkey', $pubkey)->first();
+        $feeYear = $membership->currentYear();
 
         return view('components.nostr-profile-card', [
             'pubkey' => $pubkey,
@@ -52,7 +54,8 @@ class ProfileCard extends Controller
             'source' => $source,
             'isBoard' => $isBoard,
             'member' => $member,
-            'memberPaid' => $isBoard && $member?->hasPaidMembership(),
+            'feeYear' => $feeYear,
+            'memberPaid' => $isBoard && $member?->hasPaidMembership($feeYear),
             'memberInbox' => $isBoard && $member !== null ? PlebDmRelay::query()->where('einundzwanzig_pleb_id', $member->id)->value('relays') : null,
         ]);
     }

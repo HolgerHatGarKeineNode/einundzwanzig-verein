@@ -276,7 +276,7 @@ it('removes expired invoices so a fresh payment event is available', function ()
     $pleb = EinundzwanzigPleb::factory()->active()->create();
 
     $pleb->paymentEvents()->create([
-        'year' => date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'event_id' => 'event-old',
         'btc_pay_invoice' => 'invoice-old',
@@ -307,7 +307,7 @@ it('shows invoice status details including remaining validity', function () {
     $pleb = EinundzwanzigPleb::factory()->active()->create();
 
     $pleb->paymentEvents()->create([
-        'year' => date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'event_id' => 'event-status',
         'btc_pay_invoice' => 'invoice-new',
@@ -337,7 +337,7 @@ it('handles settled invoice with numeric expiration timestamps', function () {
     $pleb = EinundzwanzigPleb::factory()->active()->create();
 
     $pleb->paymentEvents()->create([
-        'year' => date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'event_id' => 'event-real',
         'btc_pay_invoice' => 'invoice-real',
@@ -371,7 +371,7 @@ it('does not show stale settled status when invoice check fails', function () {
     $pleb = EinundzwanzigPleb::factory()->active()->create();
 
     $pleb->paymentEvents()->create([
-        'year' => date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'event_id' => 'event-fail',
         'btc_pay_invoice' => 'invoice-fail',
@@ -406,7 +406,7 @@ it('never asks btcpay about a fee our database has as paid', function () {
     $pleb = EinundzwanzigPleb::factory()->active()->create();
 
     $pleb->paymentEvents()->create([
-        'year' => date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'event_id' => 'event-paid',
         'btc_pay_invoice' => 'invoice-paid',
@@ -436,7 +436,7 @@ it('picks up a fee the webhook booked while the page was open, from the database
     ]);
 
     $paymentEvent = $pleb->paymentEvents()->create([
-        'year' => date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'event_id' => 'event-open',
         'btc_pay_invoice' => 'invoice-open',
@@ -482,7 +482,7 @@ it('renders the payment poll only while the current year is unpaid and an invoic
     $pleb = EinundzwanzigPleb::factory()->active()->create();
 
     $paymentEvent = $pleb->paymentEvents()->create([
-        'year' => date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'event_id' => 'event-poll',
         'btc_pay_invoice' => 'invoice-poll',
@@ -518,7 +518,7 @@ it('renders no payment poll without an open invoice', function () {
     // No invoice started yet.
     Livewire::test('association.profile')->assertDontSeeHtml('wire:poll.20s="listenForPayment"');
 
-    $pleb->paymentEvents()->where('year', date('Y'))->update(['btc_pay_invoice' => 'invoice-dead']);
+    $pleb->paymentEvents()->where('year', testFeeYear())->update(['btc_pay_invoice' => 'invoice-dead']);
 
     Http::fake([
         'https://pay.einundzwanzig.space/*' => Http::response([

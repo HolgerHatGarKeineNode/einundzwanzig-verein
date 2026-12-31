@@ -28,9 +28,9 @@ class StoreAppInvoiceController extends ApiV1Controller
      * Start, or hand back, the BTCPay checkout for one annual fee (app branch).
      *
      * The checkout of `POST /api/v1/membership/payments/{year}/invoice`
-     * without a signature: the subject is the `pubkey` field of the body. Send
-     * the payer to `checkout_url`, or pay `bolt11` directly if the client
-     * holds a Lightning wallet.
+     * without a signature: the subject is the `pubkey` field of the body.
+     * Check `payment.paid` first. Only an unpaid fee needs a checkout via
+     * `checkout_url` or a Lightning payment via `bolt11`.
      *
      * IDEMPOTENT. A second call for a year that already has an invoice hands
      * back that same invoice with `created: false` — the normal answer, not an
@@ -80,10 +80,12 @@ class StoreAppInvoiceController extends ApiV1Controller
         return new InvoiceResource([
             'payment_event' => $result['payment_event'],
             'checkout_url' => $result['checkout_url'],
-            'bolt11' => $this->membership->lightningInvoiceFor(
-                (string) $result['payment_event']->btc_pay_invoice,
-                $result['invoice'],
-            ),
+            'bolt11' => $result['payment_event']->paid
+                ? null
+                : $this->membership->lightningInvoiceFor(
+                    (string) $result['payment_event']->btc_pay_invoice,
+                    $result['invoice'],
+                ),
             'created' => $result['created'],
         ]);
     }

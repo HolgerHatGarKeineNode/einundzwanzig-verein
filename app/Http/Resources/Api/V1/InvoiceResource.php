@@ -16,9 +16,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * Fixing the response here keeps the two endpoints from inventing two
  * different answers to the same question.
  *
- * `created` is the honest report of an idempotent call: false means an invoice
- * for that year already existed and the caller is being handed that one rather
- * than a second one. It is not an error, and a client must not treat it as one.
+ * `created` is false for an existing invoice and for a fee already paid.
+ * A settled fee can have no BTCPay invoice and therefore no checkout URL.
  *
  * The raw BTCPay payload is deliberately dropped. It carries store ids,
  * internal invoice metadata and the `posData` the association wrote for its own
@@ -29,7 +28,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * `bolt11` is the Lightning payment request of the same invoice — the one
  * field that lets a client with a wallet pay without opening the checkout page
  * at all. It is nullable and additive: every client that ignores it keeps
- * working exactly as before, and a client that reads it must treat null as
+ * working exactly as before, and a client paying an open invoice can treat null as
  * "use `checkout_url`". NULL IS NOT AN EXPIRY SIGNAL — BTCPay hands out the
  * payment request of an invoice that died hundreds of hours ago unchanged, so
  * a client asking "can this still be paid" has to read the invoice's own

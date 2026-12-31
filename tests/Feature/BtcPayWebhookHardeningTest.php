@@ -113,7 +113,7 @@ function hardSubject(array $plebAttributes = [], array $paymentAttributes = []):
 
     $payment = PaymentEvent::factory()->create($paymentAttributes + [
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => false,
         'btc_pay_invoice' => HARD_INVOICE,

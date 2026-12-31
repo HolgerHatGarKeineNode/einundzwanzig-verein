@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 function paidEventFor(EinundzwanzigPleb $pleb): PaymentEvent
 {
     return $pleb->paymentEvents()->create([
-        'year' => (int) date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => true,
         'event_id' => 'event-'.fake()->uuid(),
@@ -72,7 +72,7 @@ it('grants nothing while the fee is unpaid', function () {
     ]);
 
     $unpaid = $pleb->paymentEvents()->create([
-        'year' => (int) date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => false,
     ]);
@@ -118,7 +118,7 @@ it('records which payment event triggered the membership, answerable from the da
         ->and((int) $row->payment_event_id)->toBe($paymentEvent->id)
         ->and((int) $row->from_status)->toBe(AssociationStatus::DEFAULT->value)
         ->and((int) $row->to_status)->toBe(AssociationStatus::PASSIVE->value)
-        ->and((int) $row->year)->toBe((int) date('Y'))
+        ->and((int) $row->year)->toBe(testFeeYear())
         ->and($row->granted_at)->not->toBeNull();
 
     expect($pleb->membershipGrants()->first()->paymentEvent->is($paymentEvent))->toBeTrue();
@@ -131,7 +131,7 @@ it('books a settled payment and grants the membership in one step', function () 
     ]);
 
     $paymentEvent = $pleb->paymentEvents()->create([
-        'year' => (int) date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => false,
         'btc_pay_invoice' => 'invoice-settled',
@@ -171,7 +171,7 @@ it('releases an unpaid expired invoice so a new payment can start', function () 
     $pleb = EinundzwanzigPleb::factory()->active()->create();
 
     $paymentEvent = $pleb->paymentEvents()->create([
-        'year' => (int) date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => false,
         'btc_pay_invoice' => 'invoice-expired',
@@ -182,7 +182,7 @@ it('releases an unpaid expired invoice so a new payment can start', function () 
     expect($result['released'])->toBeTrue()
         ->and(PaymentEvent::query()->whereKey($paymentEvent->id)->exists())->toBeFalse()
         ->and($result['payment_event']->btc_pay_invoice)->toBeNull()
-        ->and($pleb->paymentEvents()->where('year', (int) date('Y'))->count())->toBe(1);
+        ->and($pleb->paymentEvents()->where('year', testFeeYear())->count())->toBe(1);
 });
 
 it('records an application without touching the association status', function () {
@@ -223,7 +223,7 @@ it('reports fee and currency from the config in the status', function () {
         ->and($status['currency'])->toBe('SATS')
         ->and($status['paid'])->toBeTrue()
         ->and($status['is_member'])->toBeTrue()
-        ->and($status['year'])->toBe((int) date('Y'));
+        ->and($status['year'])->toBe(testFeeYear());
 });
 
 it('refuses an invoice that belongs to a different fee', function () {
@@ -239,7 +239,7 @@ it('refuses an invoice that belongs to a different fee', function () {
     ]);
 
     $paymentEvent = $pleb->paymentEvents()->create([
-        'year' => (int) date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => false,
         'btc_pay_invoice' => 'invoice-ours',
@@ -264,7 +264,7 @@ it('refuses an invoice that is not settled', function () {
     ]);
 
     $paymentEvent = $pleb->paymentEvents()->create([
-        'year' => (int) date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => false,
         'btc_pay_invoice' => 'invoice-ours',
@@ -295,7 +295,7 @@ it('will not let a delete drag the Storno away with it', function () {
     $pleb = EinundzwanzigPleb::factory()->create(['statutes_accepted_at' => now()]);
 
     $paymentEvent = $pleb->paymentEvents()->create([
-        'year' => (int) date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => true,
         'btc_pay_invoice' => 'invoice-reversed',
@@ -303,7 +303,7 @@ it('will not let a delete drag the Storno away with it', function () {
 
     app(MembershipService::class)->reversePayment($paymentEvent, 'InvoiceInvalid', 'test');
 
-    expect(fn () => $paymentEvent->delete())->toThrow(QueryException::class);
+    expect(fn () => DB::transaction(fn () => $paymentEvent->delete()))->toThrow(QueryException::class);
 
     expect(PaymentEvent::query()->find($paymentEvent->id))->not->toBeNull()
         ->and(DB::table('payment_reversals')->where('payment_event_id', $paymentEvent->id)->count())->toBe(1);
@@ -317,7 +317,7 @@ it('refuses to release an invoice on a fee that was ever settled', function () {
     $pleb = EinundzwanzigPleb::factory()->create(['statutes_accepted_at' => now()]);
 
     $paymentEvent = $pleb->paymentEvents()->create([
-        'year' => (int) date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => true,
         'btc_pay_invoice' => 'invoice-reversed',

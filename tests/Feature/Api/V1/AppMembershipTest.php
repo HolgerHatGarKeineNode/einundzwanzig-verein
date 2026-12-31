@@ -148,6 +148,25 @@ it('keeps app membership benefits during renewal while allowing a new invoice', 
         ->assertJsonPath('data.payment.paid', false);
 });
 
+it('skips the app payment request after a settled invoice', function () {
+    $this->travelTo('2027-02-01 12:00:00');
+    $pubkey = (new Key)->getPublicKey(testPrivateKey());
+    $member = EinundzwanzigPleb::factory()->active()->withPaidYear(2027)->create([
+        'pubkey' => $pubkey,
+        'npub' => (new Key)->convertPublicKeyToBech32($pubkey),
+    ]);
+    $member->paymentEvents()->sole()->update(['btc_pay_invoice' => 'app-inv-settled']);
+
+    appCall('/api/v1/app/membership/payments/2027/invoice', ['pubkey' => $pubkey])
+        ->assertOk()
+        ->assertJsonPath('data.created', false)
+        ->assertJsonPath('data.bolt11', null)
+        ->assertJsonPath('data.payment.paid', true)
+        ->assertJsonPath('data.payment.receipt_url', 'https://pay.einundzwanzig.space/i/app-inv-settled/receipt');
+
+    Http::assertNothingSent();
+});
+
 it('hands out an invoice for a body pubkey without any signature', function () {
     $privkey = testPrivateKey();
     $pubkey = (new Key)->getPublicKey($privkey);
@@ -157,7 +176,7 @@ it('hands out an invoice for a body pubkey without any signature', function () {
         'npub' => (new Key)->convertPublicKeyToBech32($pubkey),
     ]);
 
-    $response = appCall('/api/v1/app/membership/payments/'.now()->year.'/invoice', [
+    $response = appCall('/api/v1/app/membership/payments/'.testFeeYear().'/invoice', [
         'pubkey' => $pubkey,
         'return_url' => 'http://127.0.0.1/verein/zurueck',
     ]);
@@ -170,7 +189,7 @@ it('hands out an invoice for a body pubkey without any signature', function () {
 it('refuses an invoice for a pubkey without a record, without saying which part failed', function () {
     $pubkey = (new Key)->getPublicKey(testPrivateKey());
 
-    appCall('/api/v1/app/membership/payments/'.now()->year.'/invoice', [
+    appCall('/api/v1/app/membership/payments/'.testFeeYear().'/invoice', [
         'pubkey' => $pubkey,
     ])->assertNotFound()
         ->assertJsonPath('message', ApiV1Controller::NOT_FOUND_MESSAGE);
@@ -187,7 +206,7 @@ it('refuses a return_url that is not on the allowlist', function () {
         'npub' => (new Key)->convertPublicKeyToBech32($pubkey),
     ]);
 
-    appCall('/api/v1/app/membership/payments/'.now()->year.'/invoice', [
+    appCall('/api/v1/app/membership/payments/'.testFeeYear().'/invoice', [
         'pubkey' => $pubkey,
         'return_url' => 'https://evil.example/verein/zurueck',
     ])->assertUnprocessable();
@@ -211,7 +230,7 @@ it('counts the invoice quota per body pubkey', function () {
         'npub' => (new Key)->convertPublicKeyToBech32($pubkey),
     ]);
 
-    $path = '/api/v1/app/membership/payments/'.now()->year.'/invoice';
+    $path = '/api/v1/app/membership/payments/'.testFeeYear().'/invoice';
 
     appCall($path, ['pubkey' => $pubkey])->assertOk();
     appCall($path, ['pubkey' => $pubkey])->assertOk();

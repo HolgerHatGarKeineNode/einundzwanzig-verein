@@ -41,7 +41,7 @@ it('keeps a paid payment event when btcpay reports the invoice as expired', func
     $pleb = EinundzwanzigPleb::factory()->active()->create();
 
     $paymentEvent = $pleb->paymentEvents()->create([
-        'year' => (int) date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => true,
         'event_id' => 'event-paid',
@@ -69,7 +69,7 @@ it('keeps a paid payment event when btcpay reports the invoice as invalid', func
     $pleb = EinundzwanzigPleb::factory()->active()->create();
 
     $paymentEvent = $pleb->paymentEvents()->create([
-        'year' => (int) date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => true,
         'event_id' => 'event-paid',
@@ -96,7 +96,7 @@ it('still drops an unpaid expired invoice — the counter-check', function () {
     $pleb = EinundzwanzigPleb::factory()->active()->create();
 
     $paymentEvent = $pleb->paymentEvents()->create([
-        'year' => (int) date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => false,
         'event_id' => 'event-unpaid',
@@ -110,8 +110,8 @@ it('still drops an unpaid expired invoice — the counter-check', function () {
         ->assertSet('invoiceStatusVariant', 'warning');
 
     expect(PaymentEvent::query()->whereKey($paymentEvent->id)->exists())->toBeFalse()
-        ->and($pleb->paymentEvents()->where('year', date('Y'))->count())->toBe(1)
-        ->and($pleb->paymentEvents()->where('year', date('Y'))->first()->btc_pay_invoice)->toBeNull();
+        ->and($pleb->paymentEvents()->where('year', testFeeYear())->count())->toBe(1)
+        ->and($pleb->paymentEvents()->where('year', testFeeYear())->first()->btc_pay_invoice)->toBeNull();
 });
 
 it('makes an applicant a passive member once btcpay reports the invoice settled', function () {
@@ -124,7 +124,7 @@ it('makes an applicant a passive member once btcpay reports the invoice settled'
     ]);
 
     $paymentEvent = $pleb->paymentEvents()->create([
-        'year' => (int) date('Y'),
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => false,
         'event_id' => 'event-settling',
@@ -149,7 +149,7 @@ it('takes the displayed fee from the config, not from the environment name', fun
 
     Livewire::test('association.profile')->assertSet('amountToPay', 4242);
 
-    expect((int) $pleb->paymentEvents()->where('year', date('Y'))->first()->amount)->toBe(4242);
+    expect((int) $pleb->paymentEvents()->where('year', testFeeYear())->first()->amount)->toBe(4242);
 });
 
 it('links the renewal reminder to the open 2027 fee until it is paid', function () {
@@ -172,4 +172,43 @@ it('links the renewal reminder to the open 2027 fee until it is paid', function 
         ->assertOk()
         ->assertDontSee('Beitrag jetzt bezahlen')
         ->assertSee('Aktuelles Jahr bezahlt');
+});
+
+it('switches an open profile to the new fee and bills the server-side year', function () {
+    $this->travelTo('2026-12-31T23:59:55+01:00');
+    $pleb = EinundzwanzigPleb::factory()->active()->withPaidYear(2026)->create();
+    NostrAuth::login($pleb->pubkey);
+    $profile = Livewire::test('association.profile')->assertSee('Aktuelles Jahr bezahlt');
+
+    $this->travelTo('2027-01-01T00:00:05+01:00');
+    $profile->dispatch('membership-benefits-changed')
+        ->assertSee('Mitgliedsbeitrag 2027')
+        ->assertDontSee('Aktuelles Jahr bezahlt')
+        ->assertDontSee('Zahlung bestätigt')
+        ->assertSee('Sats bezahlen');
+
+    config()->set('services.btc_pay.base_url', 'https://btcpay.test');
+    Http::fake([
+        'btcpay.test/api/v1/stores/*/invoices' => Http::response([
+            'id' => 'renewal-2027',
+            'checkoutLink' => 'https://btcpay.test/i/renewal-2027',
+        ]),
+    ]);
+    $profile->call('pay', '2026:'.$pleb->pubkey)->assertRedirect('https://btcpay.test/i/renewal-2027');
+
+    Http::assertSent(fn ($request) => $request['metadata']['orderId'] === '2027:'.$pleb->pubkey
+        && $request['metadata']['posData']['year'] === 2027);
+});
+
+it('does not open a second checkout after the fee was paid elsewhere', function () {
+    $this->travelTo('2027-01-01T00:00:05+01:00');
+    $member = EinundzwanzigPleb::factory()->active()->withPaidYear(2026)->create();
+    NostrAuth::login($member->pubkey);
+    $profile = Livewire::test('association.profile')->assertSee('Sats bezahlen');
+    $member->paymentEvents()->where('year', 2027)->sole()->update(['paid' => true]);
+
+    $profile->call('pay')->assertNoRedirect()->assertDispatched('membership-paid')
+        ->assertSee('Aktuelles Jahr bezahlt')->assertDontSee('Noch keine Rechnung gestartet');
+
+    Http::assertNothingSent();
 });

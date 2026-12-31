@@ -47,7 +47,7 @@ function refSubject(array $attributes = [], bool $paid = false): array
 
     $payment = PaymentEvent::factory()->create([
         'einundzwanzig_pleb_id' => $pleb->id,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'amount' => 21000,
         'paid' => $paid,
         'btc_pay_invoice' => 'inv-open',
@@ -61,7 +61,7 @@ function refSubject(array $attributes = [], bool $paid = false): array
  */
 function refreshCall(?string $privkey = null, ?int $year = null): array
 {
-    $year ??= (int) now()->year;
+    $year ??= testFeeYear();
 
     return apiV1SignedRequest(
         'POST',
@@ -77,7 +77,7 @@ it('requires a NIP-98 signature', function () {
     $this->withHeaders([
         'X-Api-Key' => REF_CLIENT_KEY,
         'Accept' => 'application/json',
-    ])->post('/api/v1/membership/payments/'.now()->year.'/refresh')
+    ])->post('/api/v1/membership/payments/'.testFeeYear().'/refresh')
         ->assertUnauthorized();
 
     Http::assertNothingSent();
@@ -183,7 +183,7 @@ it('frees the fee year when BTCPay reports the invoice as expired', function () 
         // is POST /invoice, which starts a fresh one.
         ->assertJsonPath('data.checkout_url', null);
 
-    expect($subject['pleb']->fresh()->paymentEvents()->where('year', (int) now()->year)->value('btc_pay_invoice'))
+    expect($subject['pleb']->fresh()->paymentEvents()->where('year', testFeeYear())->value('btc_pay_invoice'))
         ->toBeNull();
 });
 
@@ -229,7 +229,7 @@ it('refuses a year that has no invoice to ask about', function () {
     $subject = refSubject();
 
     // A year with no payment event at all …
-    refreshCall($subject['privkey'], year: (int) now()->year - 1)['response']
+    refreshCall($subject['privkey'], year: testFeeYear() - 1)['response']
         ->assertNotFound()
         ->assertJson(['message' => ApiV1Controller::NOT_FOUND_MESSAGE]);
 
@@ -403,7 +403,7 @@ it('does not destroy the Storno when the same invalid invoice is refreshed twice
         'payment_event_id' => $subject['payment']->id,
         'from_status' => AssociationStatus::DEFAULT,
         'to_status' => AssociationStatus::PASSIVE,
-        'year' => (int) now()->year,
+        'year' => testFeeYear(),
         'granted_at' => now(),
     ]);
 
@@ -458,7 +458,7 @@ it('reports on a past year without rewriting its fee', function () {
 
     $privkey = testPrivateKey();
     $pubkey = (new Key)->getPublicKey($privkey);
-    $pastYear = (int) now()->year - 3;
+    $pastYear = testFeeYear() - 3;
 
     $pleb = EinundzwanzigPleb::factory()->create([
         'pubkey' => $pubkey,
@@ -504,6 +504,6 @@ it('still frees the CURRENT fee year when its invoice expires', function () {
 
     refreshCall($subject['privkey'])['response']->assertOk();
 
-    expect($subject['pleb']->fresh()->paymentEvents()->where('year', (int) now()->year)->value('btc_pay_invoice'))
+    expect($subject['pleb']->fresh()->paymentEvents()->where('year', testFeeYear())->value('btc_pay_invoice'))
         ->toBeNull();
 });
